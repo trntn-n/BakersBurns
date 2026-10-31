@@ -1,18 +1,17 @@
 import React, { Suspense } from 'react';
 import {
   BrowserRouter as Router,
-  Routes,
   Route,
+  Routes,
 } from 'react-router-dom';
 
 import Navbar from './Components/navbar/navbar';
+import ProtectedRoute from './Components/auth/ProtectedRoute';
+import { AuthProvider } from './Context/AuthContext';
 import BackgroundImage from './assets/tree.webp';
 
 /*
  * Main customer-facing pages.
- *
- * These are loaded with the initial application bundle because they
- * are central to browsing products, events, and completing checkout.
  */
 import Home from './Pages/Home/Home';
 import Store from './Pages/Store/Store';
@@ -21,18 +20,17 @@ import Cart from './Pages/Cart/Cart';
 import CheckoutOptions from './Pages/Cart/checkoutOptions';
 import GuestCheckout from './Pages/Cart/guestCheckout';
 import AcceptPrivacyTerms from './Pages/Cart/privacy&terms';
-
+import RefundPolicy from './Components/Privacy&Terms/refundPolicy';
+import UserDashboard from './UserPages/userDashboard';
 
 /*
  * Secondary pages.
- *
- * These remain lazy-loaded because they are less likely to be needed
- * during a typical visit.
  */
 const About = React.lazy(() =>
   import('./Pages/About/About')
 );
-const Contact = React.lazy(() => 
+
+const Contact = React.lazy(() =>
   import('./Pages/Contact/Contact')
 );
 
@@ -79,9 +77,28 @@ const SuccessPage = React.lazy(() =>
 const PasswordSetupForm = React.lazy(() =>
   import('./Pages/Signup/password')
 );
+
 const EventCheckoutSuccess = React.lazy(() =>
   import('./Pages/Events/EventsCheckoutSuccessful')
 );
+
+const PageLoadingFallback = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    style={{
+      display: 'grid',
+      minHeight: '50vh',
+      placeItems: 'center',
+      padding: '2rem',
+      color: '#ffffff',
+      fontWeight: 700,
+    }}
+  >
+    Loading…
+  </div>
+);
+
 function App() {
   const appStyle = {
     backgroundImage: `url(${BackgroundImage})`,
@@ -94,124 +111,112 @@ function App() {
 
   return (
     <Router>
-      <div style={appStyle}>
-        <Navbar />
+      {/*
+       * AuthProvider must be inside Router so the Navbar and protected pages
+       * can share authentication state without reading the HttpOnly cookie.
+       */}
+      <AuthProvider>
+        <div style={appStyle}>
+          <Navbar />
 
-        <Suspense fallback={<div>Loading...</div>}>
-          <Routes>
-            {/* Main customer-facing pages */}
-            <Route
-              path="/"
-              element={<Home />}
-            />
+          <Suspense fallback={<PageLoadingFallback />}>
+            <Routes>
+              {/* Public customer routes */}
+              <Route path="/" element={<Home />} />
+              <Route path="/store" element={<Store />} />
+              <Route path="/events" element={<Events />} />
+              <Route path="/cart" element={<Cart />} />
 
-            <Route
-              path="/store"
-              element={<Store />}
-            />
+              <Route
+                path="/checkout-options"
+                element={<CheckoutOptions />}
+              />
 
-            <Route
-              path="/events"
-              element={<Events />}
-            />
+              <Route
+                path="/guest-checkout"
+                element={<GuestCheckout />}
+              />
 
-            <Route
-              path="/cart"
-              element={<Cart />}
-            />
+              <Route
+                path="/accept-privacy-terms"
+                element={<AcceptPrivacyTerms />}
+              />
 
-            <Route
-              path="/checkout-options"
-              element={<CheckoutOptions />}
-            />
+              {/* Public informational routes */}
+              <Route path="/about" element={<About />} />
+              <Route path="/gallery" element={<Gallery />} />
+              <Route path="/contact" element={<Contact />} />
 
-            <Route
-              path="/guest-checkout"
-              element={<GuestCheckout />}
-            />
+              <Route
+                path="/privacy-policy"
+                element={<PrivacyPolicy />}
+              />
 
-            <Route
-              path="/accept-privacy-terms"
-              element={<AcceptPrivacyTerms />}
-            />
+              <Route
+                path="/terms-of-service"
+                element={<TermsOfService />}
+              />
 
-            {/* Secondary informational pages */}
-            <Route
-              path="/about"
-              element={<About />}
-            />
+              <Route
+                path="/refund-policy"
+                element={<RefundPolicy />}
+              />
 
-            <Route
-              path="/gallery"
-              element={<Gallery />}
-            />
+              {/* Public authentication and verification routes */}
+              <Route path="/sign-up" element={<Signup />} />
+              <Route path="/login" element={<Login />} />
 
-            <Route
-              path="/privacy-policy"
-              element={<PrivacyPolicy />}
-            />
+              <Route
+                path="/verifyemail"
+                element={<VerifyEmail />}
+              />
 
-            <Route
-              path="/terms-of-service"
-              element={<TermsOfService />}
-            />
+              <Route
+                path="/verify"
+                element={<VerifyEmail />}
+              />
 
-            {/* Account and verification pages */}
-            <Route
-              path="/sign-up"
-              element={<Signup />}
-            />
+              <Route
+                path="/passwordreset"
+                element={<PasswordResetForm />}
+              />
 
-            <Route
-              path="/login"
-              element={<Login />}
-            />
+              <Route
+                path="/forgotpassword"
+                element={<ForgotPassword />}
+              />
 
-            <Route
-              path="/verifyemail"
-              element={<VerifyEmail />}
-            />
+              <Route
+                path="/password-form"
+                element={<PasswordSetupForm />}
+              />
 
-            <Route
-              path="/verify"
-              element={<VerifyEmail />}
-            />
-            <Route 
-              path="/contact"
-              element={<Contact />}
-            />
-            <Route
-              path="/passwordreset"
-              element={<PasswordResetForm />}
-            />
+              {/* Public checkout results */}
+              <Route path="/cancel" element={<CancelPage />} />
+              <Route path="/success" element={<SuccessPage />} />
 
-            <Route
-              path="/forgotpassword"
-              element={<ForgotPassword />}
-            />
+              <Route
+                path="/event-checkout-success"
+                element={<EventCheckoutSuccess />}
+              />
 
-            <Route
-              path="/password-form"
-              element={<PasswordSetupForm />}
-            />
-
-            {/* Checkout result pages */}
-            <Route
-              path="/cancel"
-              element={<CancelPage />}
-            />
-
-            <Route
-              path="/success"
-              element={<SuccessPage />}
-            />
-            <Route 
-              path="/event-checkout-success"
-              element={<EventCheckoutSuccess />}
-            />
-          </Routes>
-        </Suspense>
-      </div>
+              {/*
+               * Protected customer routes.
+               *
+               * ProtectedRoute checks AuthContext. AuthContext calls the
+               * backend's protected GET /account/me endpoint. The backend
+               * userAuthMiddleware remains the real authorization boundary.
+               */}
+              <Route element={<ProtectedRoute />}>
+                <Route
+                  path="/account"
+                  element={<UserDashboard />}
+                />
+              </Route>
+            </Routes>
+          </Suspense>
+        </div>
+      </AuthProvider>
     </Router>
   );
 }

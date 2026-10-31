@@ -25,7 +25,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           source: "Frontend/registerFrontEnd/dist/*"
-          target: "/home/bakersburns/htdocs/bakersburns.com/"
+          target: "/home/bakersburns/bakersburns/htdocs/bakersburns.com/"
           strip_components: 3
           rm: true
 
@@ -43,7 +43,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           source: "Backend/*"
-          target: "/home/bakersburns-api/htdocs/api.bakersburns.com/backend/"
+          target: "/home/bakersburns/bakersburns-api/htdocs/api.bakersburns.com/backend/"
           strip_components: 1
           rsync_opts: "--exclude=uploads/ --exclude=socialIcons/ --exclude=galleryuploads/"
 
@@ -55,12 +55,12 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             echo "Ensuring upload directories exist..."
-            mkdir -p /home/bakersburns-api/htdocs/api.bakersburns.com/backend/uploads
-            mkdir -p /home/bakersburns-api/htdocs/api.bakersburns.com/backend/socialIcons
-            mkdir -p /home/bakersburns-api/htdocs/api.bakersburns.com/backend/galleryuploads
-            chmod -R 755 /home/bakersburns-api/htdocs/api.bakersburns.com/backend/uploads
-            chmod -R 755 /home/bakersburns-api/htdocs/api.bakersburns.com/backend/socialIcons
-            chmod -R 755 /home/bakersburns-api/htdocs/api.bakersburns.com/backend/galleryuploads
+            mkdir -p /home/bakersburns/bakersburns-api/htdocs/api.bakersburns.com/backend/uploads
+            mkdir -p /home/bakersburns/bakersburns-api/htdocs/api.bakersburns.com/backend/socialIcons
+            mkdir -p /home/bakersburns/bakersburns-api/htdocs/api.bakersburns.com/backend/galleryuploads
+            chmod -R 755 /home/bakersburns/bakersburns-api/htdocs/api.bakersburns.com/backend/uploads
+            chmod -R 755 /home/bakersburns/bakersburns-api/htdocs/api.bakersburns.com/backend/socialIcons
+            chmod -R 755 /home/bakersburns/bakersburns-api/htdocs/api.bakersburns.com/backend/galleryuploads
             echo "All upload directories ensured on VPS."
 
       - name: Install Dependencies on VPS
@@ -71,7 +71,7 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             echo "Installing dependencies..."
-            cd /home/bakersburns-api/htdocs/api.bakersburns.com/backend
+            cd /home/bakersburns/bakersburns-api/htdocs/api.bakersburns.com/backend
             npm install --production
             echo "Restarting backend service..."
             pm2 restart bakersburns
@@ -106,7 +106,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           source: "Frontend/adminFrontEnd/dist/*"
-          target: "/home/bakersburns-admin/htdocs/admin.bakersburns.com/"
+          target: "/home/bakersburns/bakersburns-admin/htdocs/admin.bakersburns.com/"
           strip_components: 3
           rm: true
 
@@ -129,6 +129,6 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           source: "Frontend/userFrontEnd/dist/*"
-          target: "/home/bakersburns-user/htdocs/user.bakersburns.com/"
+          target: "/home/bakersburns/bakersburns-user/htdocs/user.bakersburns.com/"
           strip_components: 3
           rm: true

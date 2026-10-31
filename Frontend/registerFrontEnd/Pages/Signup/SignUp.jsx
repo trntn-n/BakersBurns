@@ -1,46 +1,108 @@
-import React from 'react';
+import React, { useState } from 'react';
+import {
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+
 import SignUpForm from './signupForm';
 import GoogleSignInButton from './googleSignup';
-import {registerApi} from '../../config/axios'; // Ensure this is the correct import
-import PrivacyPolicyAndToS from '../../Components/pp&tos';
+import { registerApi } from '../../config/axios';
+import { useAuth } from '../../Context/AuthContext';
 
 const Signup = () => {
-  console.log('VITE_GOOGLE_CLIENT_ID:', import.meta.env.VITE_GOOGLE_CLIENT_ID);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const {
+    setAuthenticatedUser,
+  } = useAuth();
+
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isGoogleLoading, setIsGoogleLoading] =
+    useState(false);
 
   const handleGoogleSuccess = async (token) => {
-    console.log('Google Sign-In successful! Token:', token);
+    if (!token || isGoogleLoading) {
+      return;
+    }
+
+    setIsGoogleLoading(true);
+    setErrorMessage('');
 
     try {
-      // Send token to backend for verification and user creation
-      const response = await registerApi.post('/google', { idToken: token });
+      const response = await registerApi.post('/google', {
+        idToken: token,
+      });
 
-      // Check if the response contains a redirect URL or success message
-      if (response.data.success) {
-        console.log('User authenticated successfully:', response.data);
+      const authenticatedUser = response.data?.user;
 
-        // Redirect the user to the dashboard
-        window.location.href = import.meta.env.VITE_USER_URL; // Redirect to your dashboard URL
+      if (!authenticatedUser?.id) {
+        throw new Error(
+          'Google authentication did not return a user.'
+        );
       }
+
+      if (authenticatedUser.role === 'admin') {
+        const adminRedirectUrl =
+          response.data?.redirectUrl;
+
+        if (!adminRedirectUrl) {
+          throw new Error(
+            'The admin dashboard URL is unavailable.'
+          );
+        }
+
+        window.location.assign(adminRedirectUrl);
+        return;
+      }
+
+      setAuthenticatedUser(authenticatedUser);
+
+      const requestedPath =
+        location.state?.from?.pathname || '/account';
+
+      navigate(requestedPath, {
+        replace: true,
+      });
     } catch (error) {
-      console.error('Error authenticating user:', error);
+      console.error('Google authentication failed:', {
+        status: error?.response?.status,
+        message: error?.message,
+      });
+
+      setErrorMessage(
+        error?.response?.data?.message ||
+          'Unable to sign in with Google. Please try again.'
+      );
+    } finally {
+      setIsGoogleLoading(false);
     }
   };
 
   const handleGoogleFailure = (error) => {
-    console.error('Google Sign-In failed:', error);
+    console.error('Google Sign-In failed:', {
+      message: error?.message,
+    });
+
+    setErrorMessage(
+      'Google Sign-In failed. Please try again.'
+    );
   };
 
   return (
-    <div className='form-section'>
-      <div >
-        <GoogleSignInButton
-          onSuccess={handleGoogleSuccess}
-          onFailure={handleGoogleFailure}
-        />
-        <SignUpForm />
-      </div>
-      
-    </div>
+    <main className="form-section">
+      <GoogleSignInButton
+        onSuccess={handleGoogleSuccess}
+        onFailure={handleGoogleFailure}
+        disabled={isGoogleLoading}
+      />
+
+      {errorMessage ? (
+        <p role="alert">{errorMessage}</p>
+      ) : null}
+
+      <SignUpForm />
+    </main>
   );
 };
 
