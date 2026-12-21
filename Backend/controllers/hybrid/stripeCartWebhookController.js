@@ -53,6 +53,7 @@ const findOrCreateCheckoutUser = async ({
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
+    if (!user) throw new Error("Checkout account no longer exists.");
   }
 
   if (!user) {
@@ -339,6 +340,19 @@ const processCompletedCheckout = async (session) => {
         cartItems,
         transaction,
       });
+
+    // Account checkout used a private snapshot; remove only the purchased quantities.
+    if (metadataUserId && internalSessionId?.startsWith("snapshot_")) {
+      for (const item of cartItems) {
+        const where = { userId: user.id, productId: item.productId };
+        const row = await Cart.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+        if (row) {
+          const remaining = Number(row.quantity) - Number(item.quantity);
+          if (remaining > 0) await row.update({ quantity: remaining }, { transaction });
+          else await row.destroy({ transaction });
+        }
+      }
+    }
 
     await clearCheckoutCart({
       internalSessionId,

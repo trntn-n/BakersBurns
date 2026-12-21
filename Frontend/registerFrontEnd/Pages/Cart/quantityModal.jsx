@@ -1,32 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { registerApi } from "../../config/axios";
 import "./quantityModal.css";
+import { useCartRequest } from "../../utils/customerCart";
 
 const ADD_TO_CART_ENDPOINT =
   "/register-cart/add-guest-cart";
-
-const getSessionId = () => {
-  let sessionId =
-    localStorage.getItem(
-      "sessionId"
-    );
-
-  if (!sessionId) {
-    sessionId =
-      `guest_${Date.now()}_${Math.random()
-        .toString(36)
-        .substring(2, 11)}`;
-
-    localStorage.setItem(
-      "sessionId",
-      sessionId
-    );
-  }
-
-  return sessionId;
-};
 
 const getProductImageUrl = (
   thumbnail
@@ -57,6 +36,7 @@ const QuantityModal = ({
   onViewCart,
 }) => {
   const navigate = useNavigate();
+  const cartRequest = useCartRequest();
 
   const [quantity, setQuantity] =
     useState(1);
@@ -200,11 +180,9 @@ const QuantityModal = ({
         setStatus("saving");
         setError("");
 
-        await registerApi.post(
+        await cartRequest(
           ADD_TO_CART_ENDPOINT,
           {
-            sessionId:
-              getSessionId(),
             productId:
               product.id,
             quantity,

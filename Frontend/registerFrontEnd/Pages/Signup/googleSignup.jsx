@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { registerApi } from '../../config/axios';
 import { useAuth } from '../Context/AuthContext';
+import { loginReturn } from '../../utils/loginReturn';
 import OptInModal from '../../Components/pp&tos';
 
 const GoogleSignInButton = ({ onFailure }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refreshAuth } = useAuth();
   const container = useRef(null);
   const [idToken, setIdToken] = useState(null);
@@ -22,9 +24,10 @@ const GoogleSignInButton = ({ onFailure }) => {
     if (!response.data?.success) throw new Error('Google sign-in failed.');
     const user = await refreshAuth();
     if (!user) throw new Error('Unable to verify your session.');
+    localStorage.removeItem('sessionId');
     setIdToken(null);
     setNeedsAcceptance(false);
-    navigate('/account', { replace: true });
+    navigate(loginReturn(location.state), { replace: true });
   };
 
   const handleGoogleSignIn = async ({ credential } = {}) => {
@@ -36,7 +39,7 @@ const GoogleSignInButton = ({ onFailure }) => {
         setIdToken(credential);
         setNeedsAcceptance(true);
       } else {
-        await finish(await registerApi.post('/google', { idToken: credential }));
+        await finish(await registerApi.post('/google', { idToken: credential, guestSessionId: localStorage.getItem('sessionId') }));
       }
     } catch (err) { reportError(err); }
   };
@@ -49,6 +52,7 @@ const GoogleSignInButton = ({ onFailure }) => {
       }
       await finish(await registerApi.post('/google/accept-terms', {
         idToken,
+        guestSessionId: localStorage.getItem('sessionId'),
         hasAcceptedTermsOfService: true,
         hasAcceptedPrivacyPolicy: true,
         isOptedInForPromotions: preferences.isOptedInForPromotions === true,

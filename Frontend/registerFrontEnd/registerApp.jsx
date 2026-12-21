@@ -3,11 +3,14 @@ import {
   BrowserRouter as Router,
   Route,
   Routes,
+  Navigate,
+  useLocation,
+  useParams,
 } from 'react-router-dom';
 
 import Navbar from './Components/navbar/navbar';
 import ProtectedRoute from './Pages/auth/ProtectedRoute';
-import { AuthProvider } from './Pages/Context/AuthContext';
+import { AuthProvider, useAuth } from './Pages/Context/AuthContext';
 import BackgroundImage from './assets/tree.webp';
 
 /*
@@ -22,6 +25,11 @@ import GuestCheckout from './Pages/Cart/guestCheckout';
 import AcceptPrivacyTerms from './Pages/Cart/privacy&terms';
 import RefundPolicy from './Components/Privacy&Terms/refundPolicy';
 import UserDashboard from './UserPages/userDashboard';
+const CustomerPages = React.lazy(() => import('./UserPages/CustomerPages').then(m=>({default:m.Orders})));
+const Reservations = React.lazy(() => import('./UserPages/CustomerPages').then(m=>({default:m.Reservations})));
+const Messages = React.lazy(() => import('./UserPages/CustomerPages').then(m=>({default:m.Messages})));
+const Settings = React.lazy(() => import('./UserPages/CustomerPages').then(m=>({default:m.Settings})));
+const Create = React.lazy(() => import('./UserPages/CustomerPages').then(m=>({default:m.Create})));
 
 /*
  * Secondary pages.
@@ -99,6 +107,20 @@ const PageLoadingFallback = () => (
   </div>
 );
 
+function SessionCart() {
+  const { authStatus, user, refreshAuth } = useAuth();
+  if (authStatus === "loading") return <PageLoadingFallback />;
+  if (authStatus === "error") return <div role="alert">Unable to check your session. <button onClick={()=>refreshAuth()}>Retry</button></div>;
+  return <Cart key={user?.id || "guest"} />;
+}
+function LegacyRoute({ to }) {
+  const location = useLocation();
+  return <Navigate replace to={to + location.search + location.hash} />;
+}
+function LegacyOrder() {
+  const { orderId } = useParams();
+  return <LegacyRoute to={"/account/orders/" + encodeURIComponent(orderId)} />;
+}
 function App() {
   const appStyle = {
     backgroundImage: `url(${BackgroundImage})`,
@@ -125,16 +147,16 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/store" element={<Store />} />
               <Route path="/events" element={<Events />} />
-              <Route path="/cart" element={<Cart />} />
+              <Route path="/cart" element={<SessionCart />} />
 
               <Route
                 path="/checkout-options"
-                element={<CheckoutOptions />}
+                element={<Navigate to="/cart" replace />}
               />
 
               <Route
                 path="/guest-checkout"
-                element={<GuestCheckout />}
+                element={<Navigate to="/cart" replace />}
               />
 
               <Route
@@ -207,12 +229,26 @@ function App() {
                * backend's protected GET /account/me endpoint. The backend
                * userAuthMiddleware remains the real authorization boundary.
                */}
-              <Route element={<ProtectedRoute />}>
+              <Route element={<ProtectedRoute allowedRoles={["user"]} />}>
                 <Route
                   path="/account"
                   element={<UserDashboard />}
                 />
+                <Route path="/account/orders" element={<CustomerPages />} />
+                <Route path="/account/orders/:orderId" element={<CustomerPages />} />
+                <Route path="/account/events" element={<Reservations />} />
+                <Route path="/account/messages" element={<Messages />} />
+                <Route path="/account/settings" element={<Settings />} />
+                <Route path="/account/create" element={<Create />} />
               </Route>
+              <Route path="/orders" element={<LegacyRoute to="/account/orders" />} />
+              <Route path="/orders/:orderId" element={<LegacyOrder />} />
+              <Route path="/reset-password" element={<LegacyRoute to="/passwordreset" />} />
+              <Route path="/settings" element={<LegacyRoute to="/account/settings" />} />
+              <Route path="/in-app-messaging" element={<LegacyRoute to="/account/messages" />} />
+              <Route path="/create" element={<LegacyRoute to="/account/create" />} />
+              <Route path="/event" element={<LegacyRoute to="/events" />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         </div>

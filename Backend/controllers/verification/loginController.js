@@ -166,7 +166,7 @@ const loginUser = async (req, res) => {
      * guest session belongs to this browser. We should inspect that utility
      * before considering the cart merge fully secured.
      */
-    if (guestSessionId) {
+    if (guestSessionId && user.role === 'user') {
       await mergeGuestCartToUserCart(
         guestSessionId,
         user.id

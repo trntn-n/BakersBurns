@@ -22,7 +22,7 @@ import React, {
   export const ACCOUNT_ENDPOINTS = Object.freeze({
     profile: '/user/verify-session',
     orders: '/user-orders/get-orders',
-    events: '/user-event/user-events',
+    events: '/customer-account/reservations',
     preferences: '/user/preferences',
   });
   
@@ -446,7 +446,7 @@ import React, {
             aria-label="Account summary"
           >
             <Link
-              to="/account#orders"
+              to="/account/orders"
               className="bb-account-dashboard__stat-card"
             >
               <span>Orders</span>
@@ -455,7 +455,7 @@ import React, {
             </Link>
   
             <Link
-              to="/account#events"
+              to="/account/events"
               className="bb-account-dashboard__stat-card"
             >
               <span>Upcoming events</span>
@@ -464,18 +464,16 @@ import React, {
             </Link>
   
             <Link
-              to="/account#account-tools"
+              to="/account/messages"
               className="bb-account-dashboard__stat-card"
             >
-              <span>Unread messages</span>
-              <strong>
-                Unavailable
-              </strong>
-              <small>Inbox not yet available here</small>
+              <span>Messages</span>
+              <strong>Inbox</strong>
+              <small>View your conversation</small>
             </Link>
   
             <Link
-              to="/account#account-tools"
+              to="/account/settings"
               className="bb-account-dashboard__stat-card"
             >
               <span>Email updates</span>
@@ -493,7 +491,7 @@ import React, {
                   </p>
                   <h2>Recent orders</h2>
                 </div>
-                <Link to="/account#orders">View all</Link>
+                <Link to="/account/orders">View all</Link>
               </div>
   
               {sectionErrors.orders ? (
@@ -549,7 +547,7 @@ import React, {
                   </p>
                   <h2>Upcoming events</h2>
                 </div>
-                <Link to="/account#events">View all</Link>
+                <Link to="/account/events">View all</Link>
               </div>
   
               {sectionErrors.events ? (
@@ -574,7 +572,7 @@ import React, {
                     return (
                       <Link
                         key={eventId}
-                        to="/account#events"
+                        to="/account/events"
                         className="bb-account-dashboard__list-item"
                       >
                         <div>
@@ -613,31 +611,31 @@ import React, {
             </div>
   
             <div className="bb-account-dashboard__quick-grid">
-              <Link to="/account#orders">
+              <Link to="/account/orders">
                 <strong>Orders</strong>
                 <span>
                   Review products, totals, shipping, and tracking.
                 </span>
               </Link>
   
-              <Link to="/account#events">
+              <Link to="/account/events">
                 <strong>Event reservations</strong>
                 <span>
                   Review dates, ticket quantities, and status.
                 </span>
               </Link>
   
-              <Link to="/account#account-tools">
+              <Link to="/account/messages">
                 <strong>Messages</strong>
                 <span>
-                  Inbox not yet available here.
+                  View your conversation with BakersBurns.
                 </span>
               </Link>
   
-              <Link to="/account#account-tools">
+              <Link to="/account/settings">
                 <strong>Profile and settings</strong>
                 <span>
-                  Account editing not yet available here.
+                  Manage contact and email preferences.
                 </span>
               </Link>
             </div>

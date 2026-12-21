@@ -3,7 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import Cookies from "js-cookie";
 
-import { registerApi } from "../../config/axios";
+import { useAuth } from "../Context/AuthContext";
+import { useCartRequest, getGuestSessionId } from "../../utils/customerCart";
 import UPSRates from "./upsRates";
 import "./cart.css";
 
@@ -26,19 +27,6 @@ const steps = [
   { id: "review", label: "Review" },
   { id: "checkout", label: "Checkout" },
 ];
-
-const getSessionId = () => {
-  let sessionId = localStorage.getItem("sessionId");
-
-  if (!sessionId) {
-    sessionId = `guest_${Date.now()}_${Math.random()
-      .toString(36)
-      .substring(2, 11)}`;
-    localStorage.setItem("sessionId", sessionId);
-  }
-
-  return sessionId;
-};
 
 const getTaxRateForZip = (zip) => {
   if (!zip) return 0;
@@ -119,6 +107,7 @@ export const ProductQuantityModal = ({
   onViewCart,
 }) => {
   const navigate = useNavigate();
+  const cartRequest = useCartRequest();
   const [quantity, setQuantity] = useState(1);
   const [status, setStatus] = useState("selecting");
   const [error, setError] = useState("");
@@ -135,8 +124,8 @@ export const ProductQuantityModal = ({
       setStatus("saving");
       setError("");
 
-      await registerApi.post(CART_UPDATE_ENDPOINT, {
-        sessionId: getSessionId(),
+      await cartRequest(CART_UPDATE_ENDPOINT, {
+        sessionId: getGuestSessionId(),
         productId: product.id,
         quantity,
       });
@@ -261,9 +250,11 @@ export const ProductQuantityModal = ({
 };
 
 const CartCheckoutFlow = () => {
+  const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const cartRequest = useCartRequest();
   const reduceMotion = useReducedMotion();
-  const [sessionId] = useState(getSessionId);
+  const [sessionId] = useState(getGuestSessionId);
   const [cart, setCart] = useState([]);
   const [activeStep, setActiveStep] = useState("cart");
   const [receiverZip, setReceiverZip] = useState("");
@@ -330,7 +321,7 @@ const CartCheckoutFlow = () => {
       try {
         setLoading(true);
         setError("");
-        const response = await registerApi.post(CART_ITEMS_ENDPOINT, {
+        const response = await cartRequest(CART_ITEMS_ENDPOINT, {
           sessionId,
         });
         const items = Array.isArray(response.data?.cartDetails)
@@ -355,7 +346,7 @@ const CartCheckoutFlow = () => {
     return () => {
       mounted = false;
     };
-  }, [sessionId]);
+  }, [sessionId, cartRequest]);
 
   const resetDeliverySelection = () => {
     setSelectedCarrier("");
@@ -383,7 +374,7 @@ const CartCheckoutFlow = () => {
     resetDeliverySelection();
 
     try {
-      await registerApi.post(CART_UPDATE_ENDPOINT, {
+      await cartRequest(CART_UPDATE_ENDPOINT, {
         sessionId,
         productId: item.id,
         quantity,
@@ -410,7 +401,7 @@ const CartCheckoutFlow = () => {
     resetDeliverySelection();
 
     try {
-      await registerApi.post(CART_DELETE_ENDPOINT, {
+      await cartRequest(CART_DELETE_ENDPOINT, {
         sessionId,
         productId: item.id,
         quantity: 0,
@@ -477,7 +468,7 @@ const CartCheckoutFlow = () => {
       timestamp: Date.now(),
     };
 
-    await registerApi.post(SHIPPING_UPDATE_ENDPOINT, {
+    await cartRequest(SHIPPING_UPDATE_ENDPOINT, {
       sessionId,
       shippingDetails: detailsWithTimestamp,
     });
@@ -494,7 +485,7 @@ const CartCheckoutFlow = () => {
   };
 
   const startStripeCheckout = async (details) => {
-    const response = await registerApi.post(CHECKOUT_ENDPOINT, {
+    const response = await cartRequest(CHECKOUT_ENDPOINT, {
       sessionId,
       metadata: {
         hasAcceptedPrivacy: true,
@@ -527,7 +518,7 @@ const CartCheckoutFlow = () => {
       const acceptedPrivacy = Cookies.get("hasAcceptedPrivacy") === "true";
       const acceptedTerms = Cookies.get("hasAcceptedTerms") === "true";
 
-      if (acceptedPrivacy && acceptedTerms) {
+      if ((isAuthenticated || choice === "guest") && acceptedPrivacy && acceptedTerms) {
         await startStripeCheckout(details);
         return;
       }
@@ -535,7 +526,7 @@ const CartCheckoutFlow = () => {
       if (choice === "signup") {
         navigate("/sign-up");
       } else if (choice === "login") {
-        navigate("/login");
+        navigate("/login", { state: { from: { pathname: "/cart" } } });
       } else {
         navigate("/accept-privacy-terms");
       }
@@ -935,6 +926,7 @@ const CartCheckoutFlow = () => {
                   </div>
 
                   <div className="bb-checkout-choice-grid">
+                    {isAuthenticated ? <button type="button" disabled={processing} onClick={() => handleCheckoutChoice("guest")}><strong>Continue to payment</strong><small>Purchase with your account.</small></button> : <>
                     <button
                       type="button"
                       onClick={() => handleCheckoutChoice("guest")}
@@ -962,6 +954,7 @@ const CartCheckoutFlow = () => {
                       <strong>Log in</strong>
                       <small>Continue with your existing account.</small>
                     </button>
+                    </>}
                   </div>
 
                   {processing && (

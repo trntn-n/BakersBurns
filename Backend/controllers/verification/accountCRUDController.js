@@ -5,16 +5,16 @@ const { Op } = require('sequelize');
 
 // Update user profile
 const updateUserProfile = async (req, res) => {
-  const { email, newEmail, phoneNumber } = req.body;
+  const { newEmail, phoneNumber } = req.body;
 
   try {
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findByPk(req.user.id);
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    if (newEmail) user.email = newEmail;
+    if (newEmail && newEmail !== user.email) return res.status(400).json({ message: 'Email changes require verification.' });
     if (phoneNumber) user.phoneNumber = phoneNumber;
 
     await user.save();
@@ -27,15 +27,16 @@ const updateUserProfile = async (req, res) => {
 
 // Update user password
 const updateUserPassword = async (req, res) => {
-  const { email, newPassword } = req.body;
+  const { currentPassword, newPassword } = req.body;
 
   try {
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findByPk(req.user.id);
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 12 || Buffer.byteLength(newPassword) > 72 || !await bcrypt.compare(currentPassword, user.password)) return res.status(403).json({ message: 'Current password and a valid new password are required.' });
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(newPassword, salt);
 
@@ -53,6 +54,8 @@ const updateUserPassword = async (req, res) => {
 const deleteUserAccount = async (req, res) => {
   try {
     const userId = req.user.id; // Assuming user ID is available in req.user.id
+    const user = await User.findByPk(userId);
+    if (typeof req.body?.currentPassword !== 'string' || !user || !await bcrypt.compare(req.body.currentPassword, user.password)) return res.status(403).json({ message: 'Current password required.' });
     const usernameToDelete = req.user.username; // Assuming username is available in req.user.username
     
     await Promise.all([

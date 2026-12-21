@@ -617,6 +617,7 @@ const createCheckoutSession = async (req, res) => {
 
     const stripeMetadata = {
       sessionId: String(sessionId),
+      ...(req.user?.id && sessionId.startsWith('snapshot_') ? { userId: String(req.user.id) } : {}),
       connectedAccountId,
       hasAcceptedPrivacy: 'true',
       hasAcceptedTermsOfService: 'true',
@@ -676,6 +677,7 @@ const createCheckoutSession = async (req, res) => {
           },
 
           billing_address_collection: 'required',
+          ...(req.user?.email && sessionId.startsWith('snapshot_') ? { customer_email: req.user.email } : {}),
         },
         {
           stripeAccount: connectedAccountId,
@@ -716,59 +718,11 @@ const createCheckoutSession = async (req, res) => {
  * Do not use this inventory restoration unless
  * lockInventory ran before checkout creation.
  */
-const cancelCheckoutSession = async (
-  req,
-  res
-) => {
-  const { sessionId } = req.body;
-
-  if (!sessionId) {
-    return res.status(400).json({
-      message:
-        'Session ID is required.',
-    });
-  }
-
-  try {
-    const cartItems =
-      await GuestCart.findAll({
-        where: {
-          sessionId,
-        },
-      });
-
-    if (cartItems.length === 0) {
-      return res.status(404).json({
-        message:
-          'No cart data was found for this session.',
-      });
-    }
-
-    await unlockInventory(
-      cartItems
-    );
-
-    return res.status(200).json({
-      message:
-        'Reserved inventory restored successfully.',
-    });
-  } catch (error) {
-    console.error(
-      'Error canceling checkout:',
-      error
-    );
-
-    return res.status(500).json({
-      message:
-        'Failed to restore inventory.',
-    });
-  }
+const cancelCheckoutSession = async (req, res) => {
+  // Checkout creation does not reserve inventory; cancellation must not increment stock.
+  return res.status(200).json({ message: 'Cart retained. No inventory reservation to release.' });
 };
 
-/**
- * Convert a guest user into a registered user
- * by setting a password.
- */
 const setPassword = async (
   req,
   res

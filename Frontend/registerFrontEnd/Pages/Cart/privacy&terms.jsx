@@ -1,3 +1,4 @@
+import { useCartRequest, useEventCheckoutRequest, getGuestSessionId } from "../../utils/customerCart";
 import React, { useEffect, useState } from "react";
 import Cookies from "js-cookie";
 
@@ -144,6 +145,8 @@ const normalizeTicketSelections = (
 };
 
 const PrivacyPolicyAndTerms = () => {
+  const cartRequest = useCartRequest();
+  const eventCheckoutRequest = useEventCheckoutRequest();
   const [
     isPolicyModalOpen,
     setIsPolicyModalOpen,
@@ -240,9 +243,7 @@ const PrivacyPolicyAndTerms = () => {
   const startCartCheckout =
     async () => {
       const sessionId =
-        localStorage.getItem(
-          "sessionId"
-        );
+        getGuestSessionId();
 
       if (!sessionId) {
         throw new Error(
@@ -273,7 +274,7 @@ const PrivacyPolicyAndTerms = () => {
       );
 
       const response =
-        await registerApi.post(
+        await cartRequest(
           CART_CHECKOUT_ENDPOINT,
           checkoutPayload
         );
@@ -370,7 +371,7 @@ const PrivacyPolicyAndTerms = () => {
       );
 
       const response =
-        await registerApi.post(
+        await eventCheckoutRequest(
           TICKET_CHECKOUT_ENDPOINT,
           checkoutPayload
         );

@@ -1,0 +1,11 @@
+const router = require('express').Router();
+const account = require('../../controllers/user/customerAccountController');
+const auth = require('../../middleware/userAuthMiddleware');
+router.use(auth(), (req, res, next) => req.user.role === 'user' ? next() : res.sendStatus(403));
+const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
+router.get('/profile', wrap(account.profile));
+router.put('/preferences', wrap(account.preferences));
+router.post('/password', wrap(account.password));
+router.get('/reservations', wrap(account.reservations));
+router.post('/checkout-events', require('../../controllers/register/eventCheckout').createEventCheckoutSession);
+module.exports = router;

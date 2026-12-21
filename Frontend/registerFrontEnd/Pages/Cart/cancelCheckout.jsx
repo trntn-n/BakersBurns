@@ -8,34 +8,7 @@ const CancelPage = () => {
   const [isProcessing, setIsProcessing] = useState(false); // To handle the button loading state
   const [error, setError] = useState(null); // To display error messages
 
-  const handleCancelCheckout = async () => {
-    if (!sessionId) {
-      console.warn('CancelPage: No session ID found in local storage.');
-      setError('No active session found. Please try again.');
-      return;
-    }
-
-    setIsProcessing(true); // Start processing
-    setError(null); // Clear any previous error
-
-    try {
-      const response = await registerApi.post('/register-cart/cancel-checkout', { sessionId });
-      console.log('CancelPage: Cancel checkout session successfully handled.', response.data);
-
-      // Redirect to the home page after successful API call
-      navigate('/');
-    } catch (error) {
-      console.error('CancelPage: Error during API call to cancel checkout session:', error);
-      if (error.response) {
-        console.error('CancelPage: API error response:', error.response.data);
-        setError(error.response.data.message || 'An error occurred. Please try again.');
-      } else {
-        setError('Failed to process your request. Please try again.');
-      }
-    } finally {
-      setIsProcessing(false); // Stop processing
-    }
-  };
+  const handleCancelCheckout = () => navigate("/cart");
 
   return (
     <div style={styles.backdrop}>

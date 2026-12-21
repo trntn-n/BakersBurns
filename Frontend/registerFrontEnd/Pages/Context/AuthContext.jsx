@@ -76,6 +76,18 @@ export const AuthProvider = ({ children }) => {
     return () => controller.abort();
   }, [refreshAuth]);
 
+  useEffect(() => {
+    const interceptor = userApi.interceptors.response.use(response => response, error => {
+      const path = error.config?.url || '';
+      if (error.response?.status === 401 && /^\/(customer-account|customer-cart|user-orders|user-message-routes)\//.test(path)) {
+        setUser(null);
+        setAuthStatus('guest');
+      }
+      return Promise.reject(error);
+    });
+    return () => userApi.interceptors.response.eject(interceptor);
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await userApi.post(AUTH_ENDPOINTS.logout);
@@ -87,6 +99,7 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       setAuthError('');
       setAuthStatus('guest');
+      for (const cookie of ['shippingDetails','checkoutType','pendingTicketCheckout']) document.cookie = cookie + '=; Max-Age=0; path=/';
     }
   }, []);
 

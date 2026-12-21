@@ -1,3 +1,4 @@
+import { useEventCheckoutRequest } from "../../utils/customerCart";
 /* register/Events.jsx */
 import React, {
   useEffect,
@@ -599,6 +600,7 @@ const CALENDAR_COLOR_KEY_ITEMS = [
 ];
 
 const EventCalendar = () => {
+  const eventCheckoutRequest = useEventCheckoutRequest();
   const navigate = useNavigate();
 
   const [events, setEvents] =
@@ -1072,7 +1074,7 @@ const EventCalendar = () => {
         }
 
         const response =
-          await registerApi.post(
+          await eventCheckoutRequest(
             CHECKOUT_ENDPOINT,
             {
               eventId,

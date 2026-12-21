@@ -187,6 +187,8 @@ app.use('/cart', userAuthMiddleware('user'), mediumSecurityRateLimiter('cart'), 
 app.use('/user', userAuthMiddleware('user'), mediumSecurityRateLimiter('user'), userRoutes);
 app.use('/store', userAuthMiddleware('user'), mediumSecurityRateLimiter('store'), storeRoutes);
 app.use('/user-message-routes', userAuthMiddleware('user'), mediumSecurityRateLimiter('user-messaging'), userMessagingRoutes);
+app.use('/customer-cart', mediumSecurityRateLimiter('customer-cart'), require('./routes/user/customerCartRoutes'));
+app.use('/customer-account', mediumSecurityRateLimiter('customer-account'), require('./routes/user/customerAccountRoutes'));
 app.use('/user-orders', userAuthMiddleware('user'), mediumSecurityRateLimiter('user-orders'), userOrderRoutes);
 app.use('/user-event', userAuthMiddleware('user'), mediumSecurityRateLimiter('user-event'), userEventRoutes);
 app.use('/user-gallery', mediumSecurityRateLimiter('user-gallery'), userGalleryRoutes);

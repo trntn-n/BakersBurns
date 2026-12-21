@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { registerApi } from '../../config/axios';
 import LoadingPage from '../../Components/loading'; // Import the loading component
 import GoogleSignInButton from '../Signup/googleSignup'; // Import GoogleSignInButton
 import './login.css';
+import { loginReturn } from '../../utils/loginReturn';
 import { useAuth } from '../Context/AuthContext';
 import eyeOpenIcon from '../../assets/password-visibility-icon.gif';
 import eyeCloseIcon from '../../assets/password-visibility-icon-reverse.gif';
 
 const LoginForm = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refreshAuth } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -33,10 +35,11 @@ const LoginForm = () => {
       const response = await registerApi.post('/auth/login', { identifier, password, guestSessionId });
       const user = await refreshAuth();
       if (!user) throw new Error('Unable to verify your session.');
+    localStorage.removeItem('sessionId');
       if (user.role === 'admin' && response.data.redirectUrl) {
         window.location.assign(response.data.redirectUrl);
       } else {
-        navigate('/account', { replace: true });
+        navigate(loginReturn(location.state), { replace: true });
       }
     } catch (error) {
       console.error('Login failed:', error.response?.status);

@@ -800,3 +800,8 @@
       animation-iteration-count: 1 !important;
     }
   }
+.bb-customer-account-menu { position:relative; }
+.bb-customer-account-menu summary { cursor:pointer; list-style:none; }
+.bb-customer-account-menu > div { position:absolute; right:0; top:calc(100% + .5rem); min-width:190px; padding:.5rem; border-radius:12px; background:var(--bb-register-nav-surface); border:1px solid var(--bb-register-nav-border); box-shadow:0 12px 30px #0003; z-index:20; display:grid; }
+.bb-customer-account-menu a,.bb-customer-account-menu button { display:block; padding:.65rem; color:var(--bb-register-nav-text); text-decoration:none; background:transparent; border:0; text-align:left; border-radius:6px; cursor:pointer; }
+.bb-customer-account-menu a:hover,.bb-customer-account-menu button:hover { background:var(--bb-register-nav-accent-soft); }

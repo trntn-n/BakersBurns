@@ -2,19 +2,22 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
   Link,
   NavLink,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 import {
   AnimatePresence,
   motion,
 } from "framer-motion";
 
-import { registerApi } from "../../config/axios";
+import { useAuth } from "../../Pages/Context/AuthContext";
+import { useCartRequest } from "../../utils/customerCart";
 import SocialLinks from "./socialLinks";
 import ThemeToggle from "../themetoggle/Dark-Light";
 
@@ -82,6 +85,18 @@ const PAGE_TITLES = {
 
 const Navbar = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { isAuthenticated, authStatus, user, logout, refreshAuth } = useAuth();
+  const cartRequest = useCartRequest();
+  const [logoutError, setLogoutError] = useState("");
+  const customer = isAuthenticated && user?.role === "user";
+  const accountLinks = [["/account","Account"],["/account/orders","Orders"],["/account/events","Reservations"],["/account/messages","Messages"],["/account/create","Custom creations"],["/account/settings","Settings"]];
+  const signOut = async () => {
+    try { await logout(); setLogoutError(""); setMenuOpen(false); navigate("/"); }
+    catch { setLogoutError("Unable to sign out. Please retry."); }
+  };
+  const loginState = { from: { pathname: location.pathname, search: location.search, hash: location.hash } };
+
 
   const [isLargeScreen, setIsLargeScreen] =
     useState(() => {
@@ -97,6 +112,7 @@ const Navbar = () => {
   const [menuOpen, setMenuOpen] =
     useState(false);
 
+  const countRequest = useRef(0);
   const [cartItemCount, setCartItemCount] =
     useState(0);
 
@@ -105,7 +121,7 @@ const Navbar = () => {
 
   const currentPageTitle = useMemo(() => {
     return (
-      PAGE_TITLES[location.pathname] ||
+      PAGE_TITLES[location.pathname] || (location.pathname.startsWith("/account") ? "Your account" : null) ||
       "BakersBurns"
     );
   }, [location.pathname]);
@@ -116,15 +132,16 @@ const Navbar = () => {
 
   const fetchCartItemCount =
     useCallback(async () => {
+      const requestId = ++countRequest.current;
       const sessionId = getSessionId();
 
-      if (!sessionId) {
+      if (!sessionId && !customer) {
         setCartItemCount(0);
         return;
       }
 
       try {
-        const response = await registerApi.post(
+        const response = await cartRequest(
           "/register-cart/items",
           {
             sessionId,
@@ -154,18 +171,19 @@ const Navbar = () => {
             0
           );
 
-        setCartItemCount(totalQuantity);
+        if (requestId === countRequest.current) setCartItemCount(totalQuantity);
       } catch (error) {
         console.error(
           "Error fetching navbar cart count:",
           error.response?.data || error
         );
 
-        setCartItemCount(0);
+        if (requestId === countRequest.current) setCartItemCount(0);
       }
-    }, []);
+    }, [customer, cartRequest]);
 
   useEffect(() => {
+    setCartItemCount(0);
     fetchCartItemCount();
 
     const handleCartUpdated = () => {
@@ -178,6 +196,7 @@ const Navbar = () => {
     );
 
     return () => {
+      countRequest.current++;
       window.removeEventListener(
         "cartUpdated",
         handleCartUpdated
@@ -432,19 +451,14 @@ const Navbar = () => {
               <ThemeToggle />
             </div>
 
-            <Link
-              to="/login"
-              className="bb-register-nav__action-link bb-register-nav__action-link--secondary"
-            >
-              Login
-            </Link>
-
-            <Link
-              to="/sign-up"
-              className="bb-register-nav__action-link bb-register-nav__action-link--primary"
-            >
-              Sign up
-            </Link>
+            {customer ? <details key={location.pathname} className="bb-customer-account-menu">
+              <summary className="bb-register-nav__action-link bb-register-nav__action-link--primary">Account ▾</summary>
+              <div>{accountLinks.map(([path,label]) => <Link key={path} to={path}>{label}</Link>)}<button onClick={signOut}>Sign out</button></div>
+            </details> : authStatus === "guest" ? <>
+              <Link to="/login" state={loginState} className="bb-register-nav__action-link bb-register-nav__action-link--secondary">Login</Link>
+              <Link to="/sign-up" className="bb-register-nav__action-link bb-register-nav__action-link--primary">Sign up</Link>
+            </> : authStatus === "error" ? <button onClick={()=>refreshAuth()}>Retry session</button> : null}
+            {logoutError && <span role="alert">{logoutError}</span>}
           </div>
 
           <div className="bb-register-nav__mobile-actions">
@@ -663,21 +677,14 @@ const Navbar = () => {
                 </nav>
 
                 <div className="bb-register-nav__mobile-auth">
-                  <Link
-                    to="/login"
-                    className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--secondary"
-                    onClick={closeMenu}
-                  >
-                    Login
-                  </Link>
-
-                  <Link
-                    to="/sign-up"
-                    className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--primary"
-                    onClick={closeMenu}
-                  >
-                    Create Account
-                  </Link>
+                  {customer ? <>
+                    {accountLinks.map(([path,label]) => <Link key={path} to={path} onClick={closeMenu} className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--secondary">{label}</Link>)}
+                    <button onClick={signOut} className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--primary">Sign out</button>
+                  </> : authStatus === "guest" ? <>
+                    <Link to="/login" state={loginState} onClick={closeMenu} className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--secondary">Login</Link>
+                    <Link to="/sign-up" onClick={closeMenu} className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--primary">Create account</Link>
+                  </> : authStatus === "error" ? <button onClick={()=>refreshAuth()}>Retry session</button> : null}
+                  {logoutError && <p role="alert">{logoutError}</p>}
                 </div>
 
                 <div className="bb-register-nav__mobile-footer">

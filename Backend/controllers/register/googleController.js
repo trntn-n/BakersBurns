@@ -11,6 +11,7 @@ const {
   AUTH_COOKIE_NAME, getCookieOptions, createAuthenticationToken,
 } = require('../verification/loginController');
 
+const { mergeGuestCartToUserCart } = require('../verification/cartUtil');
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 function fail(status, message) {
@@ -117,6 +118,7 @@ async function handleGoogleAuth(req, res) {
       }
       return account;
     });
+    await mergeGuestCartToUserCart(body.guestSessionId, user.id);
     const token = createAuthenticationToken(user);
     res.cookie(AUTH_COOKIE_NAME, token, getCookieOptions());
     return res.json({

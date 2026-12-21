@@ -79,14 +79,14 @@ const verifyToken = async (req, res) => {
         return res.status(200).json({
           message: 'Sign-up verification successful!',
           verified: true,
-          redirectUrl: `${process.env.DEV_USER_URL}/settings`
+          redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/settings`
         });
 
       case 'password-reset':
         return res.status(200).json({
           message: 'Password reset verification successful!',
           verified: true,
-          redirectUrl: `${process.env.DEV_USER_URL}/reset-password?token=${token}`
+          redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/passwordreset?token=${token}`
         });
 
       case 'settings-change':
@@ -98,7 +98,7 @@ const verifyToken = async (req, res) => {
         return res.status(200).json({
           message: 'Settings change verification successful!',
           verified: true,
-          redirectUrl: `${process.env.DEV_USER_URL}/settings`
+          redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/settings`
         });
 
       case 'verification-code':
@@ -111,7 +111,7 @@ const verifyToken = async (req, res) => {
           return res.status(200).json({
             message: 'Code verification successful!',
             verified: true,
-            redirectUrl: `${process.env.DEV_USER_URL}/code-verification`
+            redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/code-verification`
           });
         } else {
           return res.status(400).json({ message: 'Invalid or expired verification code.', verified: false });
@@ -199,7 +199,7 @@ const verifyAndMoveUser = async (req, res) => {
       return res.status(200).json({
         message: 'User successfully verified and moved to main table!',
         verified: true,
-        redirectUrl: `${process.env.DEV_USER_URL}/login`, // Redirect user after verification
+        redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/login`, // Redirect user after verification
       });
     } else {
       return res.status(500).json({ message: result.message });

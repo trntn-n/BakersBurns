@@ -1,48 +1,23 @@
-
-const Cart = require("../../models/cart");
-const GuestCart = require("../../models/guestCart");
-const Product = require("../../models/product");
+const Cart = require('../../models/cart');
+const GuestCart = require('../../models/guestCart');
+const User = require('../../models/user');
+const sequelize = require('../../config/database');
 
 const mergeGuestCartToUserCart = async (guestSessionId, userId) => {
-  if (!guestSessionId) return;
-
-  try {
-    // Fetch guest cart items
-    const guestCartItems = await GuestCart.findAll({
-      where: { sessionId: guestSessionId },
-      include: [{ model: Product, as: "Product" }],
-    });
-
-    if (!guestCartItems.length) return;
-
-    console.log(`🔄 Merging guest cart (Session: ${guestSessionId}) to User ID: ${userId}`);
-
-    for (const guestItem of guestCartItems) {
-      const existingCartItem = await Cart.findOne({
-        where: { userId, productId: guestItem.productId },
-      });
-
-      if (existingCartItem) {
-        // If product exists in user cart, update quantity
-        existingCartItem.quantity += guestItem.quantity;
-        await existingCartItem.save();
+  if (typeof guestSessionId !== 'string' || !/^guest_[a-zA-Z0-9_-]{1,240}$/.test(guestSessionId)) return;
+  await sequelize.transaction(async transaction => {
+    await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+    const guestItems = await GuestCart.findAll({ where: { sessionId: guestSessionId }, transaction, lock: transaction.LOCK.UPDATE });
+    for (const item of guestItems) {
+      const existing = await Cart.findOne({ where: { userId, productId: item.productId }, transaction, lock: transaction.LOCK.UPDATE });
+      if (existing) {
+        existing.quantity = Number(existing.quantity) + Number(item.quantity);
+        await existing.save({ transaction });
       } else {
-        // Otherwise, add as a new item in the user's cart
-        await Cart.create({
-          userId,
-          productId: guestItem.productId,
-          quantity: guestItem.quantity,
-        });
+        await Cart.create({ userId, productId: item.productId, quantity: item.quantity }, { transaction });
       }
     }
-
-    // Remove guest cart after merging
-    await GuestCart.destroy({ where: { sessionId: guestSessionId } });
-
-    console.log("✅ Guest cart merged successfully.");
-  } catch (error) {
-    console.error("❌ Error merging guest cart:", error);
-  }
+    await GuestCart.destroy({ where: { sessionId: guestSessionId }, transaction });
+  });
 };
-
 module.exports = { mergeGuestCartToUserCart };
