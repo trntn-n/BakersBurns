@@ -1,1179 +1,346 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Dropzone from 'react-dropzone';
+import { ToastContainer, toast } from 'react-toastify';
+import { adminApi } from '../config/axios';
+import PhotoEditor from './photoEditor';
+import { MAX_IMAGE_BYTES, MAX_QUEUE_FILES, normalizeGalleryName, expectedFilename,
+  galleryError, runGalleryBatch } from './galleryBatch';
+import 'react-toastify/dist/ReactToastify.css';
+import './GalleryManager.css';
 
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from "framer-motion";
-import Dropzone from "react-dropzone";
-import {
-  ToastContainer,
-  toast,
-} from "react-toastify";
-
-import { adminApi } from "../config/axios";
-import PhotoEditor from "./photoEditor";
-
-import "react-toastify/dist/ReactToastify.css";
-import "./GalleryManager.css";
-
-const GALLERY_ENDPOINT =
-  "/admin-gallery-routes";
-
-const EMPTY_UPLOAD_FORM = {
-  fileName: "",
-  image: null,
+const endpoint = '/admin-gallery-routes';
+const accept = { 'image/jpeg': ['.jpg','.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/gif': ['.gif'], 'image/avif': ['.avif'] };
+const route = (action, filename) => endpoint + '/' + action + (filename ? '/' + encodeURIComponent(filename) : '');
+const button = (kind = 'secondary') => 'bb-admin-gallery-button bb-admin-gallery-button--' + kind;
+const imageUrl = item => {
+  const base = String(import.meta.env.VITE_BACKEND || '').replace(/\/+$/, '');
+  return base + '/galleryuploads/' + encodeURIComponent(item.filename) +
+    (item.modifiedAt ? '?v=' + encodeURIComponent(item.modifiedAt) : '');
 };
-
-const formatBytes = (bytes) => {
-  const size = Number(bytes);
-
-  if (
-    !Number.isFinite(size) ||
-    size <= 0
-  ) {
-    return "Unknown size";
-  }
-
-  const units = [
-    "B",
-    "KB",
-    "MB",
-    "GB",
-  ];
-  const unitIndex = Math.min(
-    Math.floor(
-      Math.log(size) /
-        Math.log(1024)
-    ),
-    units.length - 1
-  );
-
-  return `${(
-    size /
-    1024 ** unitIndex
-  ).toFixed(
-    unitIndex === 0 ? 0 : 1
-  )} ${units[unitIndex]}`;
+const formatBytes = bytes => {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value < 0 || bytes == null) return 'Unknown size';
+  return value >= 1024 * 1024 ? (value / (1024 * 1024)).toFixed(1) + ' MiB'
+    : value >= 1024 ? (value / 1024).toFixed(1) + ' KiB' : value + ' B';
 };
+const formatDate = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString() : 'Unknown date';
+const stem = filename => filename.replace(/\.[^/.]+$/, '');
 
-const formatDate = (value) => {
-  const date = new Date(value);
-
-  if (
-    Number.isNaN(date.getTime())
-  ) {
-    return "Unknown date";
-  }
-
-  return date.toLocaleDateString(
-    "en-US",
-    {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    }
-  );
-};
-
-const getImageUrl = (filename) => {
-  const backendUrl = String(
-    import.meta.env.VITE_BACKEND ||
-      ""
-  ).replace(/\/+$/, "");
-
-  return `${backendUrl}/galleryuploads/${encodeURIComponent(
-    filename
-  )}`;
-};
-
-const getErrorMessage = (
-  error,
-  fallback
-) =>
-  error?.response?.data?.message ||
-  error?.response?.data?.error ||
-  fallback;
-
-const ModalShell = ({
-  children,
-  labelledBy,
-  onClose,
-  reduceMotion,
-  size = "standard",
-}) => (
-  <motion.div
-    className="bb-admin-gallery-modal-backdrop"
-    initial={
-      reduceMotion
-        ? false
-        : { opacity: 0 }
-    }
-    animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    onMouseDown={(event) => {
-      if (
-        event.target ===
-        event.currentTarget
-      ) {
-        onClose();
-      }
-    }}
-  >
-    <motion.section
-      className={`bb-admin-gallery-modal bb-admin-gallery-modal--${size}`}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={labelledBy}
-      initial={
-        reduceMotion
-          ? false
-          : {
-              opacity: 0,
-              y: 18,
-              scale: 0.98,
-            }
-      }
-      animate={{
-        opacity: 1,
-        y: 0,
-        scale: 1,
-      }}
-      exit={{
-        opacity: 0,
-        y: 12,
-        scale: 0.98,
-      }}
-      transition={{
-        duration: 0.2,
-      }}
-    >
-      {children}
-    </motion.section>
-  </motion.div>
-);
-
-const AdminGallery = () => {
-  const reduceMotion =
-    useReducedMotion();
-
-  const [
-    galleryItems,
-    setGalleryItems,
-  ] = useState([]);
-  const [loading, setLoading] =
-    useState(true);
-  const [saving, setSaving] =
-    useState(false);
-  const [error, setError] =
-    useState("");
-  const [search, setSearch] =
-    useState("");
-
-  const [uploadOpen, setUploadOpen] =
-    useState(false);
-  const [uploadForm, setUploadForm] =
-    useState(EMPTY_UPLOAD_FORM);
-  const [
-    imagePreview,
-    setImagePreview,
-  ] = useState("");
-
-  const [viewItem, setViewItem] =
-    useState(null);
-  const [renameItem, setRenameItem] =
-    useState(null);
-  const [renameValue, setRenameValue] =
-    useState("");
-  const [deleteItem, setDeleteItem] =
-    useState(null);
-  const [editorItem, setEditorItem] =
-    useState(null);
-
-  const fetchGallery =
-    useCallback(async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const response =
-          await adminApi.get(
-            `${GALLERY_ENDPOINT}/get-gallery-items`,
-            {
-              withCredentials: true,
-            }
-          );
-
-        setGalleryItems(
-          Array.isArray(response.data)
-            ? response.data
-            : []
-        );
-      } catch (requestError) {
-        console.error(
-          "Unable to load gallery files:",
-          requestError
-        );
-
-        setError(
-          getErrorMessage(
-            requestError,
-            "The gallery files could not be loaded."
-          )
-        );
-      } finally {
-        setLoading(false);
-      }
-    }, []);
-
+function Dialog({ title, children, onClose, busy = false, wide = false }) {
+  const ref = useRef(null);
+  const titleId = React.useId();
   useEffect(() => {
-    fetchGallery();
-  }, [fetchGallery]);
-
-  useEffect(
-    () => () => {
-      if (imagePreview) {
-        URL.revokeObjectURL(
-          imagePreview
-        );
-      }
-    },
-    [imagePreview]
-  );
-
-  const modalOpen = Boolean(
-    uploadOpen ||
-      viewItem ||
-      renameItem ||
-      deleteItem ||
-      editorItem
-  );
-
-  useEffect(() => {
-    if (!modalOpen) {
-      return undefined;
-    }
-
-    const previousOverflow =
-      document.body.style.overflow;
-    document.body.style.overflow =
-      "hidden";
-
-    const handleKeyDown = (
-      event
-    ) => {
-      if (event.key === "Escape") {
-        if (!saving) {
-          setUploadOpen(false);
-          setViewItem(null);
-          setRenameItem(null);
-          setDeleteItem(null);
-          setEditorItem(null);
-        }
-      }
-    };
-
-    window.addEventListener(
-      "keydown",
-      handleKeyDown
-    );
-
+    const element = ref.current;
+    const previous = document.activeElement;
+    const overflow = document.body.style.overflow;
+    element.showModal();
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow =
-        previousOverflow;
-      window.removeEventListener(
-        "keydown",
-        handleKeyDown
-      );
+      if (element.open) element.close();
+      document.body.style.overflow = overflow;
+      if (previous?.isConnected) previous.focus();
     };
-  }, [modalOpen, saving]);
+  }, []);
+  return <dialog ref={ref} className={'bb-admin-gallery-modal bb-gallery-dialog' + (wide ? ' bb-gallery-dialog--wide' : '')}
+    aria-labelledby={titleId} onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}>
+    <header className="bb-admin-gallery-modal-header">
+      <h2 id={titleId}>{title}</h2>
+      <button type="button" className="bb-admin-gallery-modal-close" aria-label="Close dialog" disabled={busy} onClick={onClose}>×</button>
+    </header>
+    {children}
+  </dialog>;
+}
 
-  const filteredItems =
-    useMemo(() => {
-      const normalizedSearch =
-        search
-          .trim()
-          .toLowerCase();
+function QueuePreview({ file }) {
+  const [src,setSrc] = useState('');
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return src ? <img src={src} alt="" loading="lazy" /> : null;
+}
 
-      if (!normalizedSearch) {
-        return galleryItems;
+function UploadQueue({ queue, setQueue, existing, busy, onUpload, onPause, onClose, notice }) {
+  const [rejected,setRejected] = useState('');
+  const pending = queue.filter(row => row.status !== 'done');
+  const predictions = pending.map(row => expectedFilename(row.file, row.name));
+  const taken = new Set(existing.map(item => item.filename));
+  const duplicates = new Set(predictions.filter((name,i) => name && predictions.indexOf(name) !== i));
+  const problem = row => {
+    const prediction = expectedFilename(row.file,row.name);
+    if (!prediction) return 'Enter a valid filename.';
+    if (taken.has(prediction)) return 'Filename already exists in the gallery.';
+    if (duplicates.has(prediction)) return 'Another queued image has this filename.';
+    return '';
+  };
+  const ready = pending.filter(row => !problem(row));
+  const done = queue.filter(row => row.status === 'done').length;
+  const add = files => {
+    const room = MAX_QUEUE_FILES - queue.length;
+    if (files.length > room) setRejected('Only ' + MAX_QUEUE_FILES + ' images can be queued at once. Extra files were not added.');
+    else setRejected('');
+    setQueue(current => [...current, ...files.slice(0,Math.max(0,MAX_QUEUE_FILES-current.length)).map(file => ({
+      id: crypto.randomUUID(), file, name: normalizeGalleryName(file.name), status: 'ready', progress: 0, error: '',
+    }))]);
+  };
+  return <Dialog title="Upload images" onClose={onClose} busy={busy} wide>
+    <Dropzone accept={accept} maxSize={MAX_IMAGE_BYTES} multiple disabled={busy || queue.length >= MAX_QUEUE_FILES}
+      onDrop={(files, invalid) => {
+        if (files.length) add(files);
+        if (invalid.length) setRejected(invalid.length + ' file(s) skipped. Use JPG, PNG, WebP, GIF or AVIF, up to 15 MiB each.');
+      }}>
+      {({getRootProps,getInputProps,isDragActive}) => <div {...getRootProps()} className={'bb-admin-gallery-dropzone bb-gallery-dropzone' + (isDragActive?' bb-admin-gallery-dropzone--active':'')}>
+        <input {...getInputProps()} aria-label="Choose gallery images"/>
+        <div><strong>Drop images here or browse files</strong><small>Up to {MAX_QUEUE_FILES} per queue · 15 MiB per image</small></div>
+      </div>}
+    </Dropzone>
+    {rejected && <p className="bb-gallery-feedback" role="alert">{rejected}</p>}
+    {queue.length > 0 && <>
+      <div className="bb-gallery-queue-heading">
+        <div><strong>{queue.length} images queued</strong><span>{done} uploaded · {pending.length} remaining</span></div>
+        <button type="button" className={button()} disabled={busy || done === 0} onClick={()=>setQueue(rows=>rows.filter(row=>row.status!=='done'))}>Clear uploaded</button>
+      </div>
+      <progress className="bb-gallery-progress" max={queue.length} value={done} aria-label="Batch upload progress" />
+      <div className="bb-gallery-queue">
+        {queue.map(row => {
+          const issue = row.status === 'done' ? '' : problem(row);
+          return <article className="bb-gallery-queue-row" key={row.id}>
+            <div className="bb-gallery-queue-thumb"><QueuePreview file={row.file}/></div>
+            <div className="bb-gallery-queue-detail">
+              <span className="bb-gallery-original" title={row.file.name}>{row.file.name} · {formatBytes(row.file.size)}</span>
+              <label>Saved filename
+                <input value={row.name} maxLength={80} disabled={busy || row.status==='done'} onChange={e=>setQueue(rows=>rows.map(r=>r.id===row.id?{...r,name:e.target.value,status:'ready',error:'',progress:0}:r))}/>
+              </label>
+              <small className="bb-gallery-prediction">{row.savedName || expectedFilename(row.file,row.name) || '—'}</small>
+              {row.status==='uploading' && <progress className="bb-gallery-progress" max="100" value={row.progress} aria-label={'Uploading '+row.file.name}/>}
+              {(issue || row.error) && <small className="bb-gallery-row-error" role="alert">{issue || row.error}</small>}
+            </div>
+            <div className="bb-gallery-queue-status">
+              <span className={'bb-gallery-status bb-gallery-status--'+row.status}>{row.status==='done'?'Uploaded':row.status==='uploading'?(row.progress<100?row.progress+'%':'Saving…'):row.status==='failed'?'Failed':'Ready'}</span>
+              <button className="bb-admin-gallery-icon-button" type="button" disabled={busy} onClick={()=>setQueue(rows=>rows.filter(r=>r.id!==row.id))} aria-label={'Remove '+row.file.name+' from upload queue'}>{row.status==='done'?'Dismiss':'Remove'}</button>
+            </div>
+          </article>;
+        })}
+      </div>
+    </>}
+    {notice && <p className="bb-gallery-feedback" role="status">{notice}</p>}
+    <footer className="bb-gallery-dialog-footer">
+      <button type="button" className={button()} disabled={busy} onClick={onClose}>{pending.length?'Close queue':'Done'}</button>
+      {busy ? <button type="button" className={button()} onClick={onPause}>Pause after current image</button> :
+        <button type="button" className={button('primary')} disabled={!ready.length} onClick={()=>onUpload(ready)}>{ready.length?'Upload '+ready.length+' image'+(ready.length===1?'':'s'):'Upload images'}</button>}
+    </footer>
+  </Dialog>;
+}
+
+export default function GalleryManager() {
+  const [items,setItems] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState('');
+  const [search,setSearch] = useState('');
+  const [sort,setSort] = useState('newest');
+  const [layout,setLayout] = useState('grid');
+  const [selected,setSelected] = useState(new Set());
+  const [queue,setQueue] = useState([]);
+  const [modal,setModal] = useState(null);
+  const [rename,setRename] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [notice,setNotice] = useState('');
+  const [deleteProgress,setDeleteProgress] = useState({done:0,total:0});
+  const [deleteFailures,setDeleteFailures] = useState([]);
+  const active = useRef(false);
+  const pause = useRef(false);
+  const mounted = useRef(true);
+  const request = useRef(0);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;pause.current=true;request.current++;};},[]);
+
+  const refresh = useCallback(async () => {
+    const id = ++request.current;
+    setLoading(true);setError('');
+    try {
+      const {data} = await adminApi.get(route('get-gallery-items'));
+      if (!mounted.current || id !== request.current) return;
+      if (!Array.isArray(data)) throw new Error('Unexpected gallery response');
+      setItems(data);
+      const valid = new Set(data.map(item=>item.filename));
+      setSelected(previous=>new Set([...previous].filter(name=>valid.has(name))));
+    } catch(e) {
+      if (mounted.current && id===request.current) setError(galleryError(e));
+    } finally {
+      if (mounted.current && id===request.current) setLoading(false);
+    }
+  },[]);
+  useEffect(()=>{refresh();},[refresh]);
+
+  const filtered = useMemo(()=>{
+    const query=search.trim().toLowerCase();
+    const result=items.filter(item=>!query || item.filename.toLowerCase().includes(query) || item.title?.toLowerCase().includes(query));
+    return result.sort((a,b)=>sort==='name'?a.filename.localeCompare(b.filename):
+      sort==='size'?(Number(b.size)||0)-(Number(a.size)||0):
+      (Date.parse(b.modifiedAt)||0)-(Date.parse(a.modifiedAt)||0));
+  },[items,search,sort]);
+  const visibleSelected = filtered.filter(item=>selected.has(item.filename)).length;
+  const totalBytes = items.reduce((sum,item)=>sum+(Number(item.size)||0),0);
+  const toggle = name => setSelected(previous=>{const next=new Set(previous);next.has(name)?next.delete(name):next.add(name);return next;});
+  const selectVisible = () => setSelected(previous=>{
+    const next = new Set(previous);
+    for (const item of filtered) visibleSelected===filtered.length?next.delete(item.filename):next.add(item.filename);
+    return next;
+  });
+  const open = next => {setNotice('');setDeleteFailures([]);setModal(next);};
+  const close = () => {if(!active.current)setModal(null);};
+  const begin = () => {
+    if(active.current)return false;
+    active.current=true;pause.current=false;setBusy(true);setNotice('');return true;
+  };
+  const end = () => {active.current=false;if(mounted.current)setBusy(false);};
+  const updateRow = (id,patch) => {if(mounted.current)setQueue(rows=>rows.map(row=>row.id===id?{...row,...patch}:row));};
+  const saveItem = item => {if(mounted.current)setItems(current=>[item,...current.filter(old=>old.filename!==item.filename)]);};
+  const removeItem = name => {
+    if(!mounted.current)return;
+    setItems(current=>current.filter(item=>item.filename!==name));
+    setSelected(current=>{const next=new Set(current);next.delete(name);return next;});
+  };
+
+  const upload = async rows => {
+    if(!begin())return;
+    try {
+      const result = await runGalleryBatch(rows,{
+        shouldPause:()=>pause.current || !mounted.current,
+        onStart:row=>updateRow(row.id,{status:'uploading',progress:0,error:''}),
+        action: async row=>{
+          const body=new FormData();
+          body.append('fileName',row.name);
+          body.append('image',row.file,row.file.name);
+          const {data}=await adminApi.post(route('add-gallery-items'),body,{
+            onUploadProgress:event=>{
+              if(event.total)updateRow(row.id,{progress:Math.min(100,Math.round(event.loaded/event.total*100))});
+            },
+          });
+          if (!data || typeof data.filename !== 'string') throw new Error('Unexpected gallery response');
+          return data;
+        },
+        onSuccess:(row,item)=>{saveItem(item);updateRow(row.id,{status:'done',progress:100,savedName:item.filename,error:''});},
+        onFailure:(row,e)=>updateRow(row.id,{status:'failed',error:galleryError(e),progress:0}),
+      });
+      if(mounted.current){
+        setNotice(result.succeeded+' uploaded · '+result.failed+' failed · '+result.remaining+' not attempted.'+(result.stopped?' Queue paused. Review any errors before continuing.':''));
+        if(result.succeeded)toast.success(result.succeeded+' image'+(result.succeeded===1?'':'s')+' uploaded.');
       }
-
-      return galleryItems.filter(
-        (item) =>
-          item.filename
-            ?.toLowerCase()
-            .includes(
-              normalizedSearch
-            ) ||
-          item.title
-            ?.toLowerCase()
-            .includes(
-              normalizedSearch
-            )
-      );
-    }, [galleryItems, search]);
-
-  const resetUploadForm = () => {
-    setUploadForm(
-      EMPTY_UPLOAD_FORM
-    );
-    setImagePreview("");
+    } finally {end();}
   };
-
-  const closeUpload = () => {
-    if (saving) {
-      return;
-    }
-
-    setUploadOpen(false);
-    resetUploadForm();
-  };
-
-  const handleAcceptedFile = (
-    acceptedFiles
-  ) => {
-    const file = acceptedFiles[0];
-
-    if (!file) {
-      return;
-    }
-
-    const suggestedName = file.name
-      .replace(/\.[^/.]+$/, "")
-      .replace(/[-_]+/g, " ");
-
-    setUploadForm((current) => ({
-      fileName:
-        current.fileName ||
-        suggestedName,
-      image: file,
-    }));
-
-    setImagePreview(
-      URL.createObjectURL(file)
-    );
-  };
-
-  const handleUpload = async (
-    event
-  ) => {
+  const renameImage = async event => {
     event.preventDefault();
-
-    if (
-      !uploadForm.image ||
-      !uploadForm.fileName.trim()
-    ) {
-      toast.error(
-        "Choose an image and enter its saved filename."
-      );
-      return;
-    }
-
+    if(!normalizeGalleryName(rename) || !begin())return;
+    const old=modal.item.filename;
     try {
-      setSaving(true);
-
-      const formData =
-        new FormData();
-
-      formData.append(
-        "fileName",
-        uploadForm.fileName.trim()
-      );
-      formData.append(
-        "image",
-        uploadForm.image
-      );
-
-      const response =
-        await adminApi.post(
-          `${GALLERY_ENDPOINT}/add-gallery-items`,
-          formData,
-          {
-            withCredentials: true,
-          }
-        );
-
-      setGalleryItems(
-        (current) => [
-          response.data,
-          ...current,
-        ]
-      );
-
-      toast.success(
-        "Gallery image uploaded."
-      );
-      setUploadOpen(false);
-      resetUploadForm();
-    } catch (requestError) {
-      console.error(
-        "Unable to upload gallery image:",
-        requestError
-      );
-
-      toast.error(
-        getErrorMessage(
-          requestError,
-          "The image could not be uploaded."
-        )
-      );
-    } finally {
-      setSaving(false);
-    }
+      const {data}=await adminApi.patch(route('update-gallery-items',old),{fileName:rename});
+      removeItem(old);saveItem(data);
+      setModal(null);toast.success('Filename updated.');
+    } catch(e){setNotice(galleryError(e));} finally{end();}
   };
-
-  const openRename = (item) => {
-    setRenameItem(item);
-    setRenameValue(
-      item.filename.replace(
-        /\.[^/.]+$/,
-        ""
-      )
-    );
+  const confirmDelete = names => {
+    if (!names.length) return;
+    open({kind:'delete',names:[...names]});
+    setDeleteProgress({done:0,total:names.length});
   };
-
-  const handleRename = async (
-    event
-  ) => {
-    event.preventDefault();
-
-    if (!renameValue.trim()) {
-      toast.error(
-        "Enter a new filename."
-      );
-      return;
-    }
-
+  const deleteImages = async () => {
+    if (!begin()) return;
+    const names=[...modal.names];
+    const failed=[];
+    let processed=0;
+    setDeleteFailures([]);setDeleteProgress({done:0,total:names.length});
     try {
-      setSaving(true);
-
-      const response =
-        await adminApi.patch(
-          `${GALLERY_ENDPOINT}/update-gallery-items/${encodeURIComponent(
-            renameItem.filename
-          )}`,
-          {
-            fileName:
-              renameValue.trim(),
-          },
-          {
-            withCredentials: true,
-          }
-        );
-
-      setGalleryItems(
-        (current) =>
-          current.map((item) =>
-            item.filename ===
-            renameItem.filename
-              ? response.data
-              : item
-          )
-      );
-
-      toast.success(
-        "Gallery filename updated."
-      );
-      setRenameItem(null);
-      setRenameValue("");
-    } catch (requestError) {
-      console.error(
-        "Unable to rename gallery image:",
-        requestError
-      );
-
-      toast.error(
-        getErrorMessage(
-          requestError,
-          "The image could not be renamed."
-        )
-      );
-    } finally {
-      setSaving(false);
-    }
+      const result=await runGalleryBatch(names,{
+        shouldPause:()=>pause.current || !mounted.current,
+        action:async name=>{
+          try {await adminApi.delete(route('delete-gallery-items',name));}
+          catch(e){if(e.response?.status!==404)throw e;} // absent already: desired result
+        },
+        onSuccess:name=>{removeItem(name);if(mounted.current)setDeleteProgress({done:++processed,total:names.length});},
+        onFailure:(name,e)=>{failed.push({name,error:galleryError(e)});if(mounted.current)setDeleteProgress({done:++processed,total:names.length});},
+      });
+      if(!mounted.current)return;
+      const remaining=[...failed.map(row=>row.name),...names.slice(result.attempted)];
+      if(!remaining.length){setModal(null);toast.success(result.succeeded+' image'+(result.succeeded===1?'':'s')+' removed.');}
+      else {
+        setDeleteFailures(failed);setNotice(result.succeeded+' removed · '+result.failed+' failed · '+result.remaining+' not attempted.'+(result.stopped?' Deletion paused.':''));
+        setModal({kind:'delete',names:remaining});
+      }
+    } finally{end();}
   };
-
-  const handleDelete = async () => {
-    try {
-      setSaving(true);
-
-      await adminApi.delete(
-        `${GALLERY_ENDPOINT}/delete-gallery-items/${encodeURIComponent(
-          deleteItem.filename
-        )}`,
-        {
-          withCredentials: true,
-        }
-      );
-
-      setGalleryItems(
-        (current) =>
-          current.filter(
-            (item) =>
-              item.filename !==
-              deleteItem.filename
-          )
-      );
-
-      toast.success(
-        "Gallery image deleted."
-      );
-      setDeleteItem(null);
-    } catch (requestError) {
-      console.error(
-        "Unable to delete gallery image:",
-        requestError
-      );
-
-      toast.error(
-        getErrorMessage(
-          requestError,
-          "The image could not be deleted."
-        )
-      );
-    } finally {
-      setSaving(false);
-    }
+  const editSaved = updated => {
+    if(modal?.item)removeItem(modal.item.filename);
+    saveItem(updated);setModal(null);toast.success('Edited image saved.');
   };
+  const openRename = item=>{setRename(stem(item.filename));open({kind:'rename',item});};
+  const renameTarget = modal?.kind==='rename' ? normalizeGalleryName(rename)+'.'+modal.item.filename.split('.').pop().toLowerCase() : '';
+  const renameCollision = modal?.kind==='rename' && items.some(item=>item.filename!==modal.item.filename && item.filename===renameTarget);
 
-  const handleEditorSaved = (
-    updatedItem
-  ) => {
-    setGalleryItems((current) =>
-      current.map((item) =>
-        item.filename ===
-        editorItem.filename
-          ? updatedItem
-          : item
-      )
-    );
-
-    setEditorItem(null);
-    toast.success(
-      "Edited image saved."
-    );
-  };
-
-  return (
-    <main className="bb-admin-gallery">
-      <ToastContainer
-        position="bottom-right"
-        theme="colored"
-      />
-
-      <section className="bb-admin-gallery-hero">
-        <div>
-          <span className="bb-admin-gallery-eyebrow">
-            Media management
-          </span>
-
-          <h1>Gallery Manager</h1>
-
-          <p>
-            Upload, rename, preview,
-            and remove the image files
-            displayed in the public
-            gallery.
-          </p>
+  return <main className="bb-admin-gallery bb-gallery-crud">
+    <ToastContainer position="bottom-right" theme="colored" />
+    <section className="bb-admin-gallery-hero bb-gallery-hero">
+      <div><h1>Gallery Manager</h1><p>Manage the images displayed in your public gallery.</p></div>
+      <button className={button('primary')} type="button" disabled={busy} onClick={()=>open({kind:'upload'})}>＋ Upload images {queue.some(row=>row.status!=='done')&&<span>({queue.filter(row=>row.status!=='done').length})</span>}</button>
+    </section>
+    <section className="bb-admin-gallery-workspace bb-gallery-workspace">
+      <header className="bb-gallery-toolbar">
+        <div><h2>Gallery files</h2><p>{items.length} images · {formatBytes(totalBytes)}</p></div>
+        <div className="bb-gallery-tools">
+          <label className="bb-admin-gallery-search"><span className="bb-admin-gallery-sr-only">Search gallery files</span><span aria-hidden="true">⌕</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search filenames" /></label>
+          <label className="bb-gallery-sort"><span className="bb-admin-gallery-sr-only">Sort images</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="name">Filename A–Z</option><option value="size">Largest first</option></select></label>
+          <div className="bb-gallery-layout" aria-label="Gallery layout"><button aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}>Grid</button><button aria-pressed={layout==='list'} onClick={()=>setLayout('list')}>List</button></div>
+          <button className={button()} disabled={busy||loading} type="button" onClick={refresh}>Refresh</button>
         </div>
-
-        <button
-          type="button"
-          className="bb-admin-gallery-button bb-admin-gallery-button--primary"
-          onClick={() =>
-            setUploadOpen(true)
-          }
-        >
-          <span aria-hidden="true">
-            ＋
-          </span>
-          Add image
-        </button>
-      </section>
-
-      <section className="bb-admin-gallery-workspace">
-        <header className="bb-admin-gallery-toolbar">
-          <div>
-            <h2>Gallery files</h2>
-            <p>
-              {galleryItems.length}{" "}
-              {galleryItems.length === 1
-                ? "image"
-                : "images"}{" "}
-              in galleryuploads
-            </p>
-          </div>
-
-          <label className="bb-admin-gallery-search">
-            <span className="bb-admin-gallery-sr-only">
-              Search gallery files
-            </span>
-            <span aria-hidden="true">
-              ⌕
-            </span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) =>
-                setSearch(
-                  event.target.value
-                )
-              }
-              placeholder="Search filenames"
-            />
-          </label>
-        </header>
-
-        {loading ? (
-          <div
-            className="bb-admin-gallery-state"
-            role="status"
-            aria-live="polite"
-          >
-            <span className="bb-admin-gallery-spinner" />
-            <h3>Loading gallery</h3>
-            <p>
-              Reading image files from
-              the server.
-            </p>
-          </div>
-        ) : error ? (
-          <div
-            className="bb-admin-gallery-state bb-admin-gallery-state--error"
-            role="alert"
-          >
-            <h3>
-              Gallery unavailable
-            </h3>
-            <p>{error}</p>
-            <button
-              type="button"
-              className="bb-admin-gallery-button bb-admin-gallery-button--secondary"
-              onClick={fetchGallery}
-            >
-              Try again
-            </button>
-          </div>
-        ) : filteredItems.length ===
-          0 ? (
-          <div className="bb-admin-gallery-state">
-            <span
-              className="bb-admin-gallery-state-icon"
-              aria-hidden="true"
-            >
-              ◫
-            </span>
-            <h3>
-              {search
-                ? "No matching files"
-                : "No gallery images yet"}
-            </h3>
-            <p>
-              {search
-                ? "Try a different filename."
-                : "Upload the first image to begin building the gallery."}
-            </p>
-          </div>
-        ) : (
-          <motion.div
-            className="bb-admin-gallery-grid"
-            layout={!reduceMotion}
-          >
-            <AnimatePresence>
-              {filteredItems.map(
-                (item) => (
-                  <motion.article
-                    key={item.filename}
-                    className="bb-admin-gallery-card"
-                    layout={
-                      !reduceMotion
-                    }
-                    initial={
-                      reduceMotion
-                        ? false
-                        : {
-                            opacity: 0,
-                            y: 12,
-                          }
-                    }
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                    }}
-                    exit={{
-                      opacity: 0,
-                      scale: 0.97,
-                    }}
-                  >
-                    <button
-                      type="button"
-                      className="bb-admin-gallery-card-preview"
-                      onClick={() =>
-                        setViewItem(
-                          item
-                        )
-                      }
-                      aria-label={`Preview ${item.filename}`}
-                    >
-                      <img
-                        src={getImageUrl(
-                          item.filename
-                        )}
-                        alt={item.title}
-                        loading="lazy"
-                      />
-                      <span>
-                        View image
-                      </span>
-                    </button>
-
-                    <div className="bb-admin-gallery-card-body">
-                      <h3
-                        title={
-                          item.filename
-                        }
-                      >
-                        {item.filename}
-                      </h3>
-
-                      <div className="bb-admin-gallery-card-meta">
-                        <span>
-                          {formatBytes(
-                            item.size
-                          )}
-                        </span>
-                        <span aria-hidden="true">
-                          •
-                        </span>
-                        <span>
-                          {formatDate(
-                            item.modifiedAt
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="bb-admin-gallery-card-actions bb-admin-gallery-card-actions--editor">
-                        <button
-                          type="button"
-                          className="bb-admin-gallery-icon-button bb-admin-gallery-icon-button--edit"
-                          onClick={() =>
-                            setEditorItem(
-                              item
-                            )
-                          }
-                        >
-                          Edit photo
-                        </button>
-
-                        <button
-                          type="button"
-                          className="bb-admin-gallery-icon-button"
-                          onClick={() =>
-                            openRename(
-                              item
-                            )
-                          }
-                        >
-                          Rename
-                        </button>
-
-                        <button
-                          type="button"
-                          className="bb-admin-gallery-icon-button bb-admin-gallery-icon-button--danger"
-                          onClick={() =>
-                            setDeleteItem(
-                              item
-                            )
-                          }
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  </motion.article>
-                )
-              )}
-            </AnimatePresence>
-          </motion.div>
-        )}
-      </section>
-
-      <AnimatePresence>
-        {uploadOpen && (
-          <ModalShell
-            labelledBy="bb-admin-gallery-upload-title"
-            onClose={closeUpload}
-            reduceMotion={reduceMotion}
-            size="form"
-          >
-            <header className="bb-admin-gallery-modal-header">
-              <div>
-                <span className="bb-admin-gallery-eyebrow">
-                  New gallery file
-                </span>
-                <h2 id="bb-admin-gallery-upload-title">
-                  Add an image
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                className="bb-admin-gallery-modal-close"
-                onClick={closeUpload}
-                disabled={saving}
-                aria-label="Close upload form"
-              >
-                ×
-              </button>
-            </header>
-
-            <form
-              className="bb-admin-gallery-form"
-              onSubmit={handleUpload}
-            >
-              <Dropzone
-                accept={{
-                  "image/avif": [
-                    ".avif",
-                  ],
-                  "image/gif": [
-                    ".gif",
-                  ],
-                  "image/jpeg": [
-                    ".jpg",
-                    ".jpeg",
-                  ],
-                  "image/png": [
-                    ".png",
-                  ],
-                  "image/webp": [
-                    ".webp",
-                  ],
-                }}
-                maxFiles={1}
-                maxSize={
-                  15 *
-                  1024 *
-                  1024
-                }
-                multiple={false}
-                onDropAccepted={
-                  handleAcceptedFile
-                }
-                onDropRejected={() =>
-                  toast.error(
-                    "Choose one supported image smaller than 15 MB."
-                  )
-                }
-              >
-                {({
-                  getRootProps,
-                  getInputProps,
-                  isDragActive,
-                }) => (
-                  <div
-                    {...getRootProps()}
-                    className={`bb-admin-gallery-dropzone ${
-                      isDragActive
-                        ? "bb-admin-gallery-dropzone--active"
-                        : ""
-                    }`}
-                  >
-                    <input
-                      {...getInputProps()}
-                    />
-
-                    {imagePreview ? (
-                      <img
-                        src={
-                          imagePreview
-                        }
-                        alt="Selected upload preview"
-                      />
-                    ) : (
-                      <div className="bb-admin-gallery-dropzone-empty">
-                        <span aria-hidden="true">
-                          ⇧
-                        </span>
-                        <strong>
-                          Drop an image
-                          here
-                        </strong>
-                        <small>
-                          or click to
-                          browse · 15 MB
-                          maximum
-                        </small>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </Dropzone>
-
-              <label className="bb-admin-gallery-field">
-                <span>
-                  Saved filename
-                </span>
-                <input
-                  type="text"
-                  value={
-                    uploadForm.fileName
-                  }
-                  onChange={(event) =>
-                    setUploadForm(
-                      (current) => ({
-                        ...current,
-                        fileName:
-                          event.target
-                            .value,
-                      })
-                    )
-                  }
-                  placeholder="black-ferns-live-edge"
-                  maxLength={80}
-                  autoComplete="off"
-                  required
-                />
-                <small>
-                  The server safely
-                  formats this name and
-                  preserves the detected
-                  image extension.
-                </small>
-              </label>
-
-              <div className="bb-admin-gallery-form-actions">
-                <button
-                  type="button"
-                  className="bb-admin-gallery-button bb-admin-gallery-button--secondary"
-                  onClick={closeUpload}
-                  disabled={saving}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="bb-admin-gallery-button bb-admin-gallery-button--primary"
-                  disabled={saving}
-                >
-                  {saving
-                    ? "Uploading…"
-                    : "Upload image"}
-                </button>
-              </div>
-            </form>
-          </ModalShell>
-        )}
-
-        {viewItem && (
-          <ModalShell
-            labelledBy="bb-admin-gallery-preview-title"
-            onClose={() =>
-              setViewItem(null)
-            }
-            reduceMotion={reduceMotion}
-            size="preview"
-          >
-            <header className="bb-admin-gallery-modal-header">
-              <div>
-                <span className="bb-admin-gallery-eyebrow">
-                  Image preview
-                </span>
-                <h2 id="bb-admin-gallery-preview-title">
-                  {viewItem.filename}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                className="bb-admin-gallery-modal-close"
-                onClick={() =>
-                  setViewItem(null)
-                }
-                aria-label="Close image preview"
-              >
-                ×
-              </button>
-            </header>
-
-            <div className="bb-admin-gallery-preview">
-              <img
-                src={getImageUrl(
-                  viewItem.filename
-                )}
-                alt={viewItem.title}
-              />
+      </header>
+      <div className="bb-gallery-selection-bar">
+        <label><input type="checkbox" checked={filtered.length>0&&visibleSelected===filtered.length}
+          ref={el=>{if(el)el.indeterminate=visibleSelected>0&&visibleSelected<filtered.length;}} disabled={!filtered.length||loading||busy} onChange={selectVisible} />Select {search?'matching':'all'} images</label>
+        <span>{selected.size} selected{selected.size>visibleSelected?' ('+(selected.size-visibleSelected)+' outside filter)':''}</span>
+        <div>
+          <button className={button()} type="button" disabled={!selected.size||busy} onClick={()=>setSelected(new Set())}>Clear selection</button>
+          <button className={button('danger')} type="button" disabled={!selected.size||busy||loading} onClick={()=>confirmDelete([...selected])}>Delete selected{selected.size?' ('+selected.size+')':''}</button>
+        </div>
+      </div>
+      {loading && <div className="bb-admin-gallery-state" role="status"><span className="bb-admin-gallery-spinner"/><h3>Loading gallery</h3></div>}
+      {error && <div className="bb-admin-gallery-state bb-admin-gallery-state--error" role="alert"><h3>Unable to refresh gallery</h3><p>{error}</p><button className={button()} onClick={refresh}>Try again</button></div>}
+      {!loading&&!error&&!filtered.length&&<div className="bb-admin-gallery-state"><h3>{search?'No matching files':'No gallery images yet'}</h3>{!search&&<button className={button('primary')} onClick={()=>open({kind:'upload'})}>Upload images</button>}</div>}
+      {!loading&&!error&&filtered.length>0&&<div className={'bb-admin-gallery-grid bb-gallery-grid'+(layout==='list'?' bb-gallery-list':'')}>
+        {filtered.map(item=><article key={item.filename} className={'bb-admin-gallery-card bb-gallery-card'+(selected.has(item.filename)?' bb-gallery-card--selected':'')}>
+          <label className="bb-gallery-card-check"><input type="checkbox" checked={selected.has(item.filename)} onChange={()=>toggle(item.filename)} disabled={busy} aria-label={'Select '+item.filename}/></label>
+          <button type="button" className="bb-admin-gallery-card-preview" aria-label={'Preview '+item.filename} onClick={()=>open({kind:'view',item})}><img src={imageUrl(item)} loading="lazy" alt={item.title||item.filename}/><span>Preview</span></button>
+          <div className="bb-admin-gallery-card-body">
+            <h3 title={item.filename}>{item.filename}</h3>
+            <div className="bb-admin-gallery-card-meta"><span>{formatBytes(item.size)}</span><span>{formatDate(item.modifiedAt)}</span></div>
+            <div className="bb-admin-gallery-card-actions">
+              <button className="bb-admin-gallery-icon-button" onClick={()=>open({kind:'editor',item})}>Edit photo</button>
+              <button className="bb-admin-gallery-icon-button" onClick={()=>openRename(item)}>Rename</button>
+              <button className="bb-admin-gallery-icon-button bb-admin-gallery-icon-button--danger" onClick={()=>confirmDelete([item.filename])}>Delete</button>
             </div>
-          </ModalShell>
-        )}
-
-        {renameItem && (
-          <ModalShell
-            labelledBy="bb-admin-gallery-rename-title"
-            onClose={() =>
-              !saving &&
-              setRenameItem(null)
-            }
-            reduceMotion={reduceMotion}
-          >
-            <header className="bb-admin-gallery-modal-header">
-              <div>
-                <span className="bb-admin-gallery-eyebrow">
-                  Edit gallery file
-                </span>
-                <h2 id="bb-admin-gallery-rename-title">
-                  Rename image
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                className="bb-admin-gallery-modal-close"
-                onClick={() =>
-                  setRenameItem(null)
-                }
-                disabled={saving}
-                aria-label="Close rename form"
-              >
-                ×
-              </button>
-            </header>
-
-            <form
-              className="bb-admin-gallery-form"
-              onSubmit={handleRename}
-            >
-              <label className="bb-admin-gallery-field">
-                <span>
-                  New filename
-                </span>
-                <input
-                  type="text"
-                  value={renameValue}
-                  onChange={(event) =>
-                    setRenameValue(
-                      event.target.value
-                    )
-                  }
-                  maxLength={80}
-                  autoFocus
-                  required
-                />
-                <small>
-                  Extension:{" "}
-                  {renameItem.filename
-                    .split(".")
-                    .pop()}
-                </small>
-              </label>
-
-              <div className="bb-admin-gallery-form-actions">
-                <button
-                  type="button"
-                  className="bb-admin-gallery-button bb-admin-gallery-button--secondary"
-                  onClick={() =>
-                    setRenameItem(null)
-                  }
-                  disabled={saving}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="bb-admin-gallery-button bb-admin-gallery-button--primary"
-                  disabled={saving}
-                >
-                  {saving
-                    ? "Saving…"
-                    : "Save filename"}
-                </button>
-              </div>
-            </form>
-          </ModalShell>
-        )}
-
-        {deleteItem && (
-          <ModalShell
-            labelledBy="bb-admin-gallery-delete-title"
-            onClose={() =>
-              !saving &&
-              setDeleteItem(null)
-            }
-            reduceMotion={reduceMotion}
-          >
-            <div className="bb-admin-gallery-delete-icon">
-              !
-            </div>
-
-            <div className="bb-admin-gallery-delete-copy">
-              <h2 id="bb-admin-gallery-delete-title">
-                Delete this image?
-              </h2>
-              <p>
-                <strong>
-                  {
-                    deleteItem.filename
-                  }
-                </strong>{" "}
-                will be permanently
-                removed from
-                galleryuploads and the
-                public gallery.
-              </p>
-            </div>
-
-            <div className="bb-admin-gallery-form-actions">
-              <button
-                type="button"
-                className="bb-admin-gallery-button bb-admin-gallery-button--secondary"
-                onClick={() =>
-                  setDeleteItem(null)
-                }
-                disabled={saving}
-              >
-                Keep image
-              </button>
-              <button
-                type="button"
-                className="bb-admin-gallery-button bb-admin-gallery-button--danger"
-                onClick={handleDelete}
-                disabled={saving}
-              >
-                {saving
-                  ? "Deleting…"
-                  : "Delete permanently"}
-              </button>
-            </div>
-          </ModalShell>
-        )}
-
-        {editorItem && (
-          <PhotoEditor
-            item={editorItem}
-            endpoint={
-              GALLERY_ENDPOINT
-            }
-            imageUrl={getImageUrl(
-              editorItem.filename
-            )}
-            onClose={() =>
-              !saving &&
-              setEditorItem(null)
-            }
-            onSaved={
-              handleEditorSaved
-            }
-          />
-        )}
-      </AnimatePresence>
-    </main>
-  );
-};
-
-export default AdminGallery;
+          </div>
+        </article>)}
+      </div>}
+    </section>
+    {modal?.kind==='upload'&&<UploadQueue queue={queue} setQueue={setQueue} existing={items} busy={busy} onUpload={upload} onPause={()=>{pause.current=true;setNotice('Pausing after the current image…');}} onClose={close} notice={notice}/>}
+    {modal?.kind==='view'&&<Dialog key="preview" title={modal.item.filename} onClose={close} wide>
+      <div className="bb-admin-gallery-preview"><img src={imageUrl(modal.item)} alt={modal.item.title||modal.item.filename}/></div>
+      <div className="bb-gallery-preview-meta"><span>{formatBytes(modal.item.size)}</span><span>{formatDate(modal.item.modifiedAt)}</span></div>
+      <footer className="bb-gallery-dialog-footer"><button className={button()} onClick={()=>openRename(modal.item)}>Rename</button><button className={button()} onClick={()=>open({kind:'editor',item:modal.item})}>Edit photo</button><button className={button('danger')} onClick={()=>confirmDelete([modal.item.filename])}>Delete</button></footer>
+    </Dialog>}
+    {modal?.kind==='rename'&&<Dialog key="rename" title="Rename image" onClose={close} busy={busy}>
+      <form className="bb-admin-gallery-form" onSubmit={renameImage}>
+        <label className="bb-admin-gallery-field"><span>New filename</span><input value={rename} onChange={e=>{setRename(e.target.value);setNotice('');}} required autoFocus maxLength={80} disabled={busy}/><small>Saved as: {renameTarget}</small></label>
+        {(notice||renameCollision)&&<p role="alert" className="bb-gallery-feedback">{notice||'This filename already exists.'}</p>}
+        <footer className="bb-gallery-dialog-footer"><button className={button()} type="button" disabled={busy} onClick={close}>Cancel</button><button className={button('primary')} disabled={busy||!normalizeGalleryName(rename)||renameCollision}>{busy?'Saving…':'Save filename'}</button></footer>
+      </form>
+    </Dialog>}
+    {modal?.kind==='delete'&&<Dialog key="delete" title={'Delete '+modal.names.length+' image'+(modal.names.length===1?'':'s')+'?'} onClose={close} busy={busy}>
+      <p>These images will be permanently removed from R2 and the public gallery. This cannot be undone.</p>
+      <ul className="bb-gallery-delete-list">{modal.names.map(name=><li key={name}>{name}{deleteFailures.find(row=>row.name===name)&&<small className="bb-gallery-row-error">{deleteFailures.find(row=>row.name===name).error}</small>}</li>)}</ul>
+      {busy&&<><progress className="bb-gallery-progress" max={deleteProgress.total} value={deleteProgress.done}/><p role="status">{deleteProgress.done} / {deleteProgress.total} processed</p></>}
+      {notice&&<p className="bb-gallery-feedback" role="status">{notice}</p>}
+      <footer className="bb-gallery-dialog-footer"><button className={button()} disabled={busy} onClick={close}>Cancel</button>{busy?<button className={button()} onClick={()=>{pause.current=true;setNotice('Pausing after the current deletion…');}}>Pause</button>:<button className={button('danger')} onClick={deleteImages}>{deleteFailures.length?'Retry remaining':'Delete permanently'}</button>}</footer>
+    </Dialog>}
+    {modal?.kind==='editor'&&<PhotoEditor item={modal.item} endpoint={endpoint} imageUrl={imageUrl(modal.item)} onClose={close} onSaved={editSaved}/>}
+  </main>;
+}
