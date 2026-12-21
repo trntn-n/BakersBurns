@@ -633,7 +633,6 @@ const Gallery = () => {
                 aria-label="Close gallery image"
                 autoFocus
               >
-                ×
               </button>
 
               <div className="bb-gallery-lightbox-image-wrap">
@@ -681,7 +680,6 @@ const Gallery = () => {
                       }
                       aria-label="Previous gallery image"
                     >
-                      ‹
                     </button>
 
                     <button
@@ -690,7 +688,6 @@ const Gallery = () => {
                       onClick={showNext}
                       aria-label="Next gallery image"
                     >
-                      ›
                     </button>
                   </>
                 )}

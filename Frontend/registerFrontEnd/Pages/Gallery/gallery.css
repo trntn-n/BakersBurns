@@ -678,6 +678,70 @@
     line-height: 1.7;
   }
   
+  /* Reset the app-wide button padding; draw the controls geometrically
+     rather than relying on the vertical metrics of text glyphs. */
+  .bb-gallery-lightbox .bb-gallery-lightbox-close,
+  .bb-gallery-lightbox .bb-gallery-lightbox-nav {
+    appearance: none;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    min-height: 0;
+    font-size: 0;
+    line-height: 1;
+  }
+
+  .bb-gallery-lightbox-close::before,
+  .bb-gallery-lightbox-close::after {
+    content: "";
+    grid-area: 1 / 1;
+    width: 16px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  .bb-gallery-lightbox-close::after {
+    transform: rotate(-45deg);
+  }
+
+  .bb-gallery-lightbox-nav::before {
+    content: "";
+    grid-area: 1 / 1;
+    width: 11px;
+    height: 11px;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: translateX(-2px) rotate(45deg);
+    pointer-events: none;
+  }
+
+  .bb-gallery-lightbox-nav--previous::before {
+    transform: translateX(2px) rotate(-135deg);
+  }
+
+  .bb-gallery-lightbox-close:hover,
+  .bb-gallery-lightbox-nav:hover {
+    border-color: #e7b47e;
+  }
+
+  /* Long migrated filenames must not force the sidebar wider than its column. */
+  .bb-gallery-lightbox-details,
+  .bb-gallery-lightbox-details > div {
+    min-width: 0;
+  }
+
+  .bb-gallery-lightbox-details h2 {
+    overflow-wrap: anywhere;
+    font-size: clamp(1.65rem, 3.2vw, 3rem);
+    line-height: 1.08;
+  }
+
   .bb-gallery-lightbox-position {
     display: flex;
     flex-wrap: wrap;
