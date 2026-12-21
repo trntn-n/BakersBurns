@@ -1,224 +1,121 @@
-import React, { Suspense } from 'react';
-import {
-  BrowserRouter as Router,
-  Route,
-  Routes,
-} from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { registerApi } from '../../config/axios';
+import LoadingPage from '../../Components/loading'; // Import the loading component
+import GoogleSignInButton from '../Signup/googleSignup'; // Import GoogleSignInButton
+import './login.css';
+import { useAuth } from '../Context/AuthContext';
+import eyeOpenIcon from '../../assets/password-visibility-icon.gif';
+import eyeCloseIcon from '../../assets/password-visibility-icon-reverse.gif';
 
-import Navbar from './Components/navbar/navbar';
-import ProtectedRoute from './Components/auth/ProtectedRoute';
-import { AuthProvider } from './Context/AuthContext';
-import BackgroundImage from './assets/tree.webp';
+const LoginForm = () => {
+  const navigate = useNavigate();
+  const { refreshAuth } = useAuth();
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [animationState, setAnimationState] = useState(false);
+  const [loading, setLoading] = useState(false); // Loading state
 
-/*
- * Main customer-facing pages.
- */
-import Home from './Pages/Home/Home';
-import Store from './Pages/Store/Store';
-import Events from './Pages/Events/Events';
-import Cart from './Pages/Cart/Cart';
-import CheckoutOptions from './Pages/Cart/checkoutOptions';
-import GuestCheckout from './Pages/Cart/guestCheckout';
-import AcceptPrivacyTerms from './Pages/Cart/privacy&terms';
-import RefundPolicy from './Components/Privacy&Terms/refundPolicy';
-import UserDashboard from './UserPages/userDashboard';
 
-/*
- * Secondary pages.
- */
-const About = React.lazy(() =>
-  import('./Pages/About/About')
-);
 
-const Contact = React.lazy(() =>
-  import('./Pages/Contact/Contact')
-);
+  const handleGoogleFailure = (error) => {
+    console.error('Google Sign-In failed:', error);
+    setMessage('Google Sign-In failed.');
+  };
 
-const Gallery = React.lazy(() =>
-  import('./Pages/Gallery/Gallery')
-);
+  const handleSubmit = async (e) => {
+    const guestSessionId = localStorage.getItem("sessionId");
+    e.preventDefault();
+    setLoading(true); // Start loading animation
+    try {
+      const response = await registerApi.post('/auth/login', { identifier, password, guestSessionId });
+      const user = await refreshAuth();
+      if (!user) throw new Error('Unable to verify your session.');
+      if (user.role === 'admin' && response.data.redirectUrl) {
+        window.location.assign(response.data.redirectUrl);
+      } else {
+        navigate('/account', { replace: true });
+      }
+    } catch (error) {
+      console.error('Login failed:', error.response?.status);
+      setMessage(
+        'Error logging in: ' +
+          (error.response?.data?.message || error.message)
+      );
+    } finally {
+      setLoading(false); // Stop loading
+    }
+  };
 
-const VerifyEmail = React.lazy(() =>
-  import('./Pages/Signup/verifyEmail')
-);
-
-const Signup = React.lazy(() =>
-  import('./Pages/Signup/SignUp')
-);
-
-const Login = React.lazy(() =>
-  import('./Pages/Login/Login')
-);
-
-const PasswordResetForm = React.lazy(() =>
-  import('./Components/verification/passwordReset')
-);
-
-const ForgotPassword = React.lazy(() =>
-  import('./Pages/Login/passwordForgot')
-);
-
-const PrivacyPolicy = React.lazy(() =>
-  import('./Components/Privacy&Terms/privacyPolicy')
-);
-
-const TermsOfService = React.lazy(() =>
-  import('./Components/Privacy&Terms/termsOfService')
-);
-
-const CancelPage = React.lazy(() =>
-  import('./Pages/Cart/cancelCheckout')
-);
-
-const SuccessPage = React.lazy(() =>
-  import('./Pages/Cart/successCheckout')
-);
-
-const PasswordSetupForm = React.lazy(() =>
-  import('./Pages/Signup/password')
-);
-
-const EventCheckoutSuccess = React.lazy(() =>
-  import('./Pages/Events/EventsCheckoutSuccessful')
-);
-
-const PageLoadingFallback = () => (
-  <div
-    role="status"
-    aria-live="polite"
-    style={{
-      display: 'grid',
-      minHeight: '50vh',
-      placeItems: 'center',
-      padding: '2rem',
-      color: '#ffffff',
-      fontWeight: 700,
-    }}
-  >
-    Loading…
-  </div>
-);
-
-function App() {
-  const appStyle = {
-    backgroundImage: `url(${BackgroundImage})`,
-    backgroundSize: 'cover',
-    backgroundPosition: 'center',
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
+  const togglePasswordVisibility = () => {
+    setPasswordVisible(!passwordVisible);
+    setAnimationState(!animationState);
   };
 
   return (
-    <Router>
-      {/*
-       * AuthProvider must be inside Router so the Navbar and protected pages
-       * can share authentication state without reading the HttpOnly cookie.
-       */}
-      <AuthProvider>
-        <div style={appStyle}>
-          <Navbar />
-
-          <Suspense fallback={<PageLoadingFallback />}>
-            <Routes>
-              {/* Public customer routes */}
-              <Route path="/" element={<Home />} />
-              <Route path="/store" element={<Store />} />
-              <Route path="/events" element={<Events />} />
-              <Route path="/cart" element={<Cart />} />
-
-              <Route
-                path="/checkout-options"
-                element={<CheckoutOptions />}
+    <div className="log-in-container">
+      {loading ? (
+        <LoadingPage />
+      ) : (
+        <>
+          <h2 className="login-title">Login</h2>
+          <form onSubmit={handleSubmit} className="login-form">
+            <input
+              type="text"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="Enter your username or email"
+              required
+              className="login-input"
+            />
+            <div className="password-container">
+              <input
+                type={passwordVisible ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                required
+                className="login-input password-input"
               />
-
-              <Route
-                path="/guest-checkout"
-                element={<GuestCheckout />}
-              />
-
-              <Route
-                path="/accept-privacy-terms"
-                element={<AcceptPrivacyTerms />}
-              />
-
-              {/* Public informational routes */}
-              <Route path="/about" element={<About />} />
-              <Route path="/gallery" element={<Gallery />} />
-              <Route path="/contact" element={<Contact />} />
-
-              <Route
-                path="/privacy-policy"
-                element={<PrivacyPolicy />}
-              />
-
-              <Route
-                path="/terms-of-service"
-                element={<TermsOfService />}
-              />
-
-              <Route
-                path="/refund-policy"
-                element={<RefundPolicy />}
-              />
-
-              {/* Public authentication and verification routes */}
-              <Route path="/sign-up" element={<Signup />} />
-              <Route path="/login" element={<Login />} />
-
-              <Route
-                path="/verifyemail"
-                element={<VerifyEmail />}
-              />
-
-              <Route
-                path="/verify"
-                element={<VerifyEmail />}
-              />
-
-              <Route
-                path="/passwordreset"
-                element={<PasswordResetForm />}
-              />
-
-              <Route
-                path="/forgotpassword"
-                element={<ForgotPassword />}
-              />
-
-              <Route
-                path="/password-form"
-                element={<PasswordSetupForm />}
-              />
-
-              {/* Public checkout results */}
-              <Route path="/cancel" element={<CancelPage />} />
-              <Route path="/success" element={<SuccessPage />} />
-
-              <Route
-                path="/event-checkout-success"
-                element={<EventCheckoutSuccess />}
-              />
-
-              {/*
-               * Protected customer routes.
-               *
-               * ProtectedRoute checks AuthContext. AuthContext calls the
-               * backend's protected GET /account/me endpoint. The backend
-               * userAuthMiddleware remains the real authorization boundary.
-               */}
-              <Route element={<ProtectedRoute />}>
-                <Route
-                  path="/account"
-                  element={<UserDashboard />}
+              <button
+                type="button"
+                onClick={togglePasswordVisibility}
+                className="toggle-password"
+              >
+                <img
+                  src={animationState ? eyeCloseIcon : eyeOpenIcon}
+                  alt="Toggle Password Visibility"
+                  className="login-animation"
                 />
-              </Route>
-            </Routes>
-          </Suspense>
-        </div>
-      </AuthProvider>
-    </Router>
-  );
-}
+              </button>
+            </div>
 
-export default App;
+            <button type="submit" className="login-button">
+              Login
+            </button>
+
+            <Link to="/forgotpassword" className="forgot-password-link">
+              Forgot Password?
+            </Link>
+            <Link to="/sign-up" className="sign-up-link">
+              Don't have an account? Click here to sign up
+            </Link>
+          </form>
+
+          <div style={{ marginTop: '1rem', width: '100%' }} >
+            <GoogleSignInButton
+
+              onFailure={handleGoogleFailure}
+            />
+          </div>
+
+          {message && <p className="login-message">{message}</p>}
+        </>
+      )}
+    </div>
+  );
+};
+
+export default LoginForm;

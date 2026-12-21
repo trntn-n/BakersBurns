@@ -5,7 +5,7 @@ const { requestChange, verifyChange, updateInfo, verifyEmail, getPreferences } =
 const userAuthMiddleware = require('../../middleware/userAuthMiddleware');
 
 router.post('/request-change', requestChange);
-router.get('/preferences', userAuthMiddleware, getPreferences);
+router.get('/preferences', userAuthMiddleware(), getPreferences);
 router.get('/verify-change/:token', verifyChange);
 router.post('/update-info', updateInfo);
 router.get('/verify-email/:token', verifyEmail);

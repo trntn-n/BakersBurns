@@ -6,8 +6,8 @@ import {
 } from 'react-router-dom';
 
 import Navbar from './Components/navbar/navbar';
-import ProtectedRoute from './Components/auth/ProtectedRoute';
-import { AuthProvider } from './Context/AuthContext';
+import ProtectedRoute from './Pages/auth/ProtectedRoute';
+import { AuthProvider } from './Pages/Context/AuthContext';
 import BackgroundImage from './assets/tree.webp';
 
 /*

@@ -20,10 +20,9 @@ import React, {
    * if their mounted paths differ.
    */
   export const ACCOUNT_ENDPOINTS = Object.freeze({
-    profile: '/account/me',
+    profile: '/user/verify-session',
     orders: '/user-orders/get-orders',
-    events: '/account/events',
-    messages: '/account/messages/unread-count',
+    events: '/user-event/user-events',
     preferences: '/user/preferences',
   });
   
@@ -239,13 +238,6 @@ import React, {
             normalize: normalizeEventsResponse,
           },
           {
-            key: 'messages',
-            request: userApi.get(ACCOUNT_ENDPOINTS.messages, {
-              signal,
-            }),
-            normalize: normalizeUnreadCountResponse,
-          },
-          {
             key: 'preferences',
             request: userApi.get(
               ACCOUNT_ENDPOINTS.preferences,
@@ -454,7 +446,7 @@ import React, {
             aria-label="Account summary"
           >
             <Link
-              to="/account/orders"
+              to="/account#orders"
               className="bb-account-dashboard__stat-card"
             >
               <span>Orders</span>
@@ -463,7 +455,7 @@ import React, {
             </Link>
   
             <Link
-              to="/account/events"
+              to="/account#events"
               className="bb-account-dashboard__stat-card"
             >
               <span>Upcoming events</span>
@@ -472,28 +464,28 @@ import React, {
             </Link>
   
             <Link
-              to="/account/messages"
+              to="/account#account-tools"
               className="bb-account-dashboard__stat-card"
             >
               <span>Unread messages</span>
               <strong>
-                {accountData.unreadMessageCount}
+                Unavailable
               </strong>
-              <small>Open your inbox</small>
+              <small>Inbox not yet available here</small>
             </Link>
   
             <Link
-              to="/account/settings"
+              to="/account#account-tools"
               className="bb-account-dashboard__stat-card"
             >
               <span>Email updates</span>
               <strong>{hasEmailUpdates ? 'On' : 'Off'}</strong>
-              <small>Manage preferences</small>
+              <small>Current preference status</small>
             </Link>
           </section>
   
           <div className="bb-account-dashboard__content-grid">
-            <section className="bb-account-dashboard__panel">
+            <section id="orders" className="bb-account-dashboard__panel">
               <div className="bb-account-dashboard__panel-heading">
                 <div>
                   <p className="bb-account-dashboard__panel-eyebrow">
@@ -501,7 +493,7 @@ import React, {
                   </p>
                   <h2>Recent orders</h2>
                 </div>
-                <Link to="/account/orders">View all</Link>
+                <Link to="/account#orders">View all</Link>
               </div>
   
               {sectionErrors.orders ? (
@@ -549,7 +541,7 @@ import React, {
               )}
             </section>
   
-            <section className="bb-account-dashboard__panel">
+            <section id="events" className="bb-account-dashboard__panel">
               <div className="bb-account-dashboard__panel-heading">
                 <div>
                   <p className="bb-account-dashboard__panel-eyebrow">
@@ -557,7 +549,7 @@ import React, {
                   </p>
                   <h2>Upcoming events</h2>
                 </div>
-                <Link to="/account/events">View all</Link>
+                <Link to="/account#events">View all</Link>
               </div>
   
               {sectionErrors.events ? (
@@ -582,7 +574,7 @@ import React, {
                     return (
                       <Link
                         key={eventId}
-                        to="/account/events"
+                        to="/account#events"
                         className="bb-account-dashboard__list-item"
                       >
                         <div>
@@ -610,7 +602,7 @@ import React, {
             </section>
           </div>
   
-          <section className="bb-account-dashboard__quick-links">
+          <section id="account-tools" className="bb-account-dashboard__quick-links">
             <div className="bb-account-dashboard__panel-heading">
               <div>
                 <p className="bb-account-dashboard__panel-eyebrow">
@@ -621,31 +613,31 @@ import React, {
             </div>
   
             <div className="bb-account-dashboard__quick-grid">
-              <Link to="/account/orders">
+              <Link to="/account#orders">
                 <strong>Orders</strong>
                 <span>
                   Review products, totals, shipping, and tracking.
                 </span>
               </Link>
   
-              <Link to="/account/events">
+              <Link to="/account#events">
                 <strong>Event reservations</strong>
                 <span>
                   Review dates, ticket quantities, and status.
                 </span>
               </Link>
   
-              <Link to="/account/messages">
+              <Link to="/account#account-tools">
                 <strong>Messages</strong>
                 <span>
-                  Continue conversations with BakersBurns.
+                  Inbox not yet available here.
                 </span>
               </Link>
   
-              <Link to="/account/settings">
+              <Link to="/account#account-tools">
                 <strong>Profile and settings</strong>
                 <span>
-                  Update your profile, password, and preferences.
+                  Account editing not yet available here.
                 </span>
               </Link>
             </div>

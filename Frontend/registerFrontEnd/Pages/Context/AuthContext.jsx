@@ -6,13 +6,13 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { userApi } from '../config/axios';
+import { userApi } from '../../config/axios';
 
 const AuthContext = createContext(null);
 
 const AUTH_ENDPOINTS = Object.freeze({
-  currentUser: '/account/me',
-  logout: '/account/logout',
+  currentUser: '/user/verify-session',
+  logout: '/auth/logout',
 });
 
 const isCanceledRequest = (error) =>
@@ -79,7 +79,11 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     try {
       await userApi.post(AUTH_ENDPOINTS.logout);
-    } finally {
+    } catch (error) {
+      setAuthError('Unable to sign out. Please retry.');
+      throw error;
+    }
+    {
       setUser(null);
       setAuthError('');
       setAuthStatus('guest');

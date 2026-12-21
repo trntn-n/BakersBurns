@@ -10,7 +10,7 @@ const {
   replaceGalleryItem,
   deleteGalleryItem,
 } = require(
-  "../../controllers/admin/adminGalleryController"
+  "../../controllers/admin/galleryController"
 );
 
 const router = express.Router();

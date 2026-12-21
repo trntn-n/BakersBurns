@@ -4,7 +4,7 @@ import {
   Outlet,
   useLocation,
 } from 'react-router-dom';
-import { useAuth } from '../../Context/AuthContext';
+import { useAuth } from '../Context/AuthContext';
 import './ProtectedRoute.css';
 
 const ProtectedRoute = ({ allowedRoles }) => {

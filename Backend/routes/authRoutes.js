@@ -21,4 +21,13 @@ router.post('/check-username', checkUsernameAvailability)
 //Admin log in routes
 router.post('/admin-login', highSecurityRateLimiter('admin-login'), loginAdmin);
 
+// Clear the host-only customer session; do not require an unexpired token.
+router.post('/logout', (req, res) => {
+  const production = process.env.NODE_ENV === 'production';
+  res.clearCookie(production ? '__Host-bb_session' : 'bb_session', {
+    httpOnly: true, secure: production, sameSite: 'strict', path: '/',
+  });
+  res.status(204).end();
+});
+
 module.exports = router;

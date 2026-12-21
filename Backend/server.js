@@ -214,7 +214,7 @@ app.use('/admin-social', adminSocialRoutes);
 app.use('/discount', adminAuthMiddleware('admin'),mediumSecurityRateLimiter('discounts'), adminDiscountRoutes);
 app.use('/uploads', express.static(path.resolve(__dirname, 'uploads')));
 app.use('/socialIcons', express.static(path.resolve(__dirname, 'socialIcons')));
-app.use('/galleryuploads', express.static(path.join(__dirname, 'galleryuploads')));
+app.get('/galleryuploads/:filename', require('./services/galleryR2').serve);
 app.use('/admin', express.static(path.join(__dirname, 'public/admin')));
 app.use('/terms-of-service', express.static(path.join(__dirname, 'public/static/terms-of-service.html')));
 app.use('/privacy-policy', express.static(path.join(__dirname, 'public/static/privacy-policy.html')));

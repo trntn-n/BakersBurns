@@ -11,4 +11,4 @@ const registerApi = axios.create({
 
 console.log("Base URL is: ", import.meta.env.VITE_BACKEND);  // Log the base URL
 
-export { registerApi };
+export { registerApi, registerApi as userApi };

@@ -235,4 +235,5 @@ module.exports = {
   loginUser,
   AUTH_COOKIE_NAME,
   getCookieOptions,
+  createAuthenticationToken,
 };

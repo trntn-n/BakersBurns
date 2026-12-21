@@ -1,148 +1,91 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { registerApi } from '../../config/axios';
-import OptInModal from '../../Components/pp&tos'; // Import the OptInModal component
-import {jwtDecode} from 'jwt-decode';
+import { useAuth } from '../Context/AuthContext';
+import OptInModal from '../../Components/pp&tos';
 
-const GoogleSignInButton = ({ onSuccess, onFailure }) => {
-  const [needsAcceptance, setNeedsAcceptance] = useState(false);
+const GoogleSignInButton = ({ onFailure }) => {
+  const navigate = useNavigate();
+  const { refreshAuth } = useAuth();
+  const container = useRef(null);
   const [idToken, setIdToken] = useState(null);
+  const [needsAcceptance, setNeedsAcceptance] = useState(false);
+  const [error, setError] = useState('');
 
-  // Handle the response from Google Sign-In
-  const handleGoogleSignIn = async (response) => {
+  const reportError = (err) => {
+    const message = err?.response?.data?.message || err?.message || 'Google sign-in failed.';
+    setError(message);
+    onFailure?.(err);
+  };
+
+  const finish = async (response) => {
+    if (!response.data?.success) throw new Error('Google sign-in failed.');
+    const user = await refreshAuth();
+    if (!user) throw new Error('Unable to verify your session.');
+    setIdToken(null);
+    setNeedsAcceptance(false);
+    navigate('/account', { replace: true });
+  };
+
+  const handleGoogleSignIn = async ({ credential } = {}) => {
+    setError('');
     try {
-      const { credential } = response;
-
-      if (!credential) {
-        throw new Error('Google Sign-In failed. No credentials received.');
-      }
-
-      setIdToken(credential);
-
-      // Call /google/check to determine if the user needs to accept terms
-      const checkResponse = await registerApi.post('/google/check', { idToken: credential });
-      console.log('Backend /google/check response:', checkResponse.data);
-
-      if (checkResponse.data.needsAcceptance) {
-        // Show Opt-In modal for new users
+      if (!credential) throw new Error('Google credential was not received.');
+      const check = await registerApi.post('/google/check', { idToken: credential });
+      if (check.data.needsAcceptance) {
+        setIdToken(credential);
         setNeedsAcceptance(true);
       } else {
-        // Existing user - Call /google to log in and redirect
-        const loginResponse = await registerApi.post('/google', { idToken: credential });
-        console.log('Backend /google response:', loginResponse.data);
-
-        if (loginResponse.data.success) {
-          const redirectUrl = loginResponse.data.redirectUrl || import.meta.env.VITE_USER_URL;
-          window.location.href = redirectUrl;
-        } else {
-          console.error('Login failed:', loginResponse.data.message);
-          onFailure('Google Sign-In failed.');
-        }
+        await finish(await registerApi.post('/google', { idToken: credential }));
       }
-    } catch (error) {
-      console.error('Error during Google Sign-In:', error);
-      onFailure('Google Sign-In failed.');
-    }
+    } catch (err) { reportError(err); }
   };
-  const handleCallback = (response) => {
-    console.log('Handling callback with response:', response);
-  
-    if (response.data.success) {
-      console.log('Redirecting to:', response.data.redirectUrl);
-      window.location.href = response.data.redirectUrl; // Perform the redirect
-    } else {
-      console.error('Error from backend:', response.data.message || 'No message provided.');
-      alert(response.data.message || 'An error occurred while processing your request.');
-    }
-  };
-  
 
-  // Handle the "Accept and Proceed" action for new users
-  const handleAcceptAndProceed = async (preferences) => {
-    console.log('handleAcceptAndProceed invoked with preferences:', preferences);
-  
-    if (!preferences.acceptedTerms || !preferences.acceptedPrivacy) {
-      alert('You must accept the Privacy Policy and Terms of Service to proceed.');
-      return;
-    }
-  
+  const accept = async (preferences) => {
+    setError('');
     try {
-      const email = jwtDecode(idToken).email; // Decode email from idToken
-      if (!email) {
-        throw new Error('Email is missing. Unable to proceed.');
+      if (!idToken || !preferences.acceptedTerms || !preferences.acceptedPrivacy) {
+        throw new Error('Please accept the terms and privacy policy.');
       }
-  
-      console.log('Sending API request to /google/accept-terms...');
-      const response = await registerApi.post('/google/accept-terms', {
-        email,
-        hasAcceptedTermsOfService: preferences.acceptedTerms,
-        hasAcceptedPrivacyPolicy: preferences.acceptedPrivacy,
-        isOptedInForPromotions: preferences.isOptedInForPromotions || false,
-        isOptedInForEmailUpdates: preferences.isOptedInForEmailUpdates || false,
-      });
-  
-      console.log('API Response:', response);
-      handleCallback(response); // Handle the response
-    } catch (error) {
-      console.error('Error during preferences update:', error.response?.data || error.message);
-      alert('An error occurred while updating preferences. Please try again.');
-    }
+      await finish(await registerApi.post('/google/accept-terms', {
+        idToken,
+        hasAcceptedTermsOfService: true,
+        hasAcceptedPrivacyPolicy: true,
+        isOptedInForPromotions: preferences.isOptedInForPromotions === true,
+        isOptedInForEmailUpdates: preferences.isOptedInForEmailUpdates === true,
+      }));
+    } catch (err) { reportError(err); }
   };
-  
-  
-  
-  
-  
-  
-  
 
   useEffect(() => {
+    if (needsAcceptance) return;
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-
-    if (!clientId) {
-      console.error('Google Client ID is not defined.');
-      return;
+    if (!clientId) return;
+    let active = true;
+    function render() {
+      if (!active || !container.current || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleSignIn });
+      window.google.accounts.id.renderButton(container.current, { theme: 'outline', size: 'large' });
     }
-
+    if (window.google?.accounts?.id) {
+      render();
+      return () => { active = false; };
+    }
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
-    script.onload = () => {
-      if (window.google) {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: handleGoogleSignIn,
-        });
-
-        window.google.accounts.id.renderButton(
-          document.getElementById('googleSignInDiv'),
-          { theme: 'outline', size: 'large' }
-        );
-      } else {
-        console.error('Failed to initialize Google Identity Services.');
-      }
-    };
-    script.onerror = () => {
-      console.error('Failed to load Google Identity Services script.');
-    };
+    script.onload = render;
+    script.onerror = () => { if (active) setError('Google sign-in could not load.'); };
     document.head.appendChild(script);
-
-    return () => {
-      document.head.removeChild(script);
-    };
-  }, []);
+    return () => { active = false; script.remove(); };
+  }, [needsAcceptance]);
 
   return (
     <div>
-      {needsAcceptance ? (
-        <OptInModal
-          
-          isVisible={needsAcceptance}
-          onAccept={handleAcceptAndProceed}
-          onClose={() => setNeedsAcceptance(false)}
-        />
-      ) : (
-        <div id="googleSignInDiv" style={{width: '100%', marginTop: '10%'}} />
-      )}
+      {needsAcceptance
+        ? <OptInModal onAccept={accept} onClose={() => { setNeedsAcceptance(false); setIdToken(null); }} />
+        : <div ref={container} style={{ width: '100%', marginTop: '10%' }} />}
+      {error && <p role="alert">{error}</p>}
     </div>
   );
 };

@@ -1,0 +1,14 @@
+/* Scoped account dashboard styles */
+.bb-account-dashboard { padding: 2rem 1rem; color: inherit; }
+.bb-account-dashboard__shell { max-width: 1100px; margin: auto; }
+.bb-account-dashboard__hero, .bb-account-dashboard__panel-heading, .bb-account-dashboard__list-item { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.bb-account-dashboard__stats, .bb-account-dashboard__content-grid, .bb-account-dashboard__quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.bb-account-dashboard__stat-card, .bb-account-dashboard__panel, .bb-account-dashboard__quick-links, .bb-account-dashboard__quick-grid a { border: 1px solid currentColor; border-radius: 12px; padding: 1.25rem; color: inherit; }
+.bb-account-dashboard__stat-card, .bb-account-dashboard__quick-grid a { display: flex; flex-direction: column; gap: .5rem; text-decoration: none; }
+.bb-account-dashboard__stat-card strong { font-size: 1.6rem; }
+.bb-account-dashboard__list-item { padding: 1rem 0; border-bottom: 1px solid currentColor; }
+.bb-account-dashboard__refresh { padding: .6rem 1rem; cursor: pointer; }
+.bb-account-dashboard__notice, .bb-account-dashboard__section-message { padding: 1rem; }
+.bb-account-dashboard__skeleton { min-height: 5rem; border-radius: 12px; background: currentColor; opacity: .12; }
+.bb-account-dashboard__skeleton--panel { min-height: 12rem; }
+.bb-account-dashboard a:focus-visible, .bb-account-dashboard button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
