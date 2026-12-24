@@ -1,4 +1,5 @@
 "use strict";
+const { customerOrderUrl } = require("../../utils/customerFrontend");
 
 const stripeModeIsTest = process.env.STRIPE_MODE === "test";
 const stripeSecretKey = stripeModeIsTest
@@ -235,7 +236,7 @@ const sendCheckoutEmails = async ({
         orderNumber: order.id,
         total,
         orderItems,
-        orderUrl: `${process.env.ORDER_URL}/${order.id}`,
+        orderUrl: customerOrderUrl(order.id),
       }
     );
   } catch (error) {

@@ -20,8 +20,6 @@ import Home from './Pages/Home/Home';
 import Store from './Pages/Store/Store';
 import Events from './Pages/Events/Events';
 import Cart from './Pages/Cart/Cart';
-import CheckoutOptions from './Pages/Cart/checkoutOptions';
-import GuestCheckout from './Pages/Cart/guestCheckout';
 import AcceptPrivacyTerms from './Pages/Cart/privacy&terms';
 import RefundPolicy from './Components/Privacy&Terms/refundPolicy';
 import UserDashboard from './UserPages/userDashboard';
@@ -226,7 +224,7 @@ function App() {
                * Protected customer routes.
                *
                * ProtectedRoute checks AuthContext. AuthContext calls the
-               * backend's protected GET /account/me endpoint. The backend
+               * backend's protected GET /user/verify-session endpoint. The backend
                * userAuthMiddleware remains the real authorization boundary.
                */}
               <Route element={<ProtectedRoute allowedRoles={["user"]} />}>
@@ -241,6 +239,7 @@ function App() {
                 <Route path="/account/settings" element={<Settings />} />
                 <Route path="/account/create" element={<Create />} />
               </Route>
+              <Route path="/userDashboard" element={<LegacyRoute to="/account/settings" />} />
               <Route path="/orders" element={<LegacyRoute to="/account/orders" />} />
               <Route path="/orders/:orderId" element={<LegacyOrder />} />
               <Route path="/reset-password" element={<LegacyRoute to="/passwordreset" />} />

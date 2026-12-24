@@ -1,3 +1,4 @@
+const { customerFrontendUrl } = require('./customerFrontend');
 // utils/orderEmail.js
 
 const jwt = require("jsonwebtoken");
@@ -446,14 +447,7 @@ const createNewGuestEmail = async (email, data) => {
     ? `BakerBurns Order Confirmation — ${data.orderNumber}`
     : "Welcome to BakerBurns! Complete Your Account Setup";
 
-  const registerFrontend =
-    process.env.REGISTER_FRONTEND?.replace(/\/+$/, "");
-
-  if (!registerFrontend) {
-    throw new Error(
-      "REGISTER_FRONTEND is not configured."
-    );
-  }
+  const registerFrontend = customerFrontendUrl();
 
   const passwordSetupUrl =
     `${registerFrontend}/password-form` +

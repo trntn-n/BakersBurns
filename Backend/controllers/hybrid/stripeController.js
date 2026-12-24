@@ -1,3 +1,4 @@
+const { customerFrontendUrl } = require('../../utils/customerFrontend');
 //stripeController.js
 const stripe_mode = process.env.STRIPE_MODE === "test";
 let stripe_m;
@@ -149,7 +150,7 @@ const createCheckoutSession = async (req, res) => {
         currency: 'usd',
         product_data: {
           name: item.name,
-          images: [`${process.env.USER_FRONTEND}/uploads/${item.thumbnail}`],
+          images: [`${(process.env.BACKEND_URL || 'https://api.bakersburns.com').replace(/\/+$/, '')}/uploads/${item.thumbnail}`],
         },
         unit_amount: item.price * 100,
       },
@@ -177,8 +178,8 @@ const createCheckoutSession = async (req, res) => {
       line_items: lineItems,
       mode: 'payment',
       expires_at: expiresAt,
-      success_url: `${process.env.USER_FRONTEND}/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.USER_FRONTEND}/cancel`,
+      success_url: `${customerFrontendUrl()}/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${customerFrontendUrl()}/cancel`,
       billing_address_collection: 'required',
       shipping_address_collection: {
         allowed_countries: ['US'],

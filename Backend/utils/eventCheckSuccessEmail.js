@@ -1,4 +1,5 @@
 'use strict';
+const { customerFrontendUrl } = require('./customerFrontend');
 
 const { Resend } = require('resend');
 
@@ -342,7 +343,7 @@ const getEventName = (event) => {
   );
 };
 const getTicketManagementUrl = (session) => {
-    const frontendBaseUrl = process.env.REGISTER_FRONTEND_URL || process.env.FRONTEND_URL || process.env.CLIENT_URL || 'https://bakersburns.com';
+    const frontendBaseUrl = customerFrontendUrl();
     if(!frontendBaseUrl || !session?.id) {return'';}
     const normalizedBaseUrl = String(frontendBaseUrl) .trim() .replace(/\/+$/, '');
 

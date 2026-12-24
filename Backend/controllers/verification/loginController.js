@@ -1,5 +1,7 @@
 'use strict';
 
+const { customerFrontendUrl } = require('../../utils/customerFrontend');
+
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
@@ -67,13 +69,9 @@ const getRedirectUrl = (user) => {
     );
   }
 
-  // The old user app redirect should eventually be removed completely.
-  return (
-    process.env.REGISTER_FRONTEND ||
-    process.env.CUSTOMER_FRONTEND ||
-    process.env.DEV_USER_URL ||
-    null
-  );
+  // Older clients may still consume redirectUrl. The register app uses
+  // its local router for customer navigation, never this absolute URL.
+  return customerFrontendUrl() + '/account';
 };
 
 const createAuthenticationToken = (user) => {

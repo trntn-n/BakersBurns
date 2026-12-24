@@ -1,5 +1,7 @@
 //cartController.js
 'use strict';
+
+const { customerFrontendUrl } = require('../../utils/customerFrontend');
 const stripe_mode = process.env.STRIPE_MODE === "test";
 let stripe_m;
 if (stripe_mode) {
@@ -465,9 +467,7 @@ const createCheckoutSession = async (req, res) => {
       });
     }
 
-    if (!process.env.REGISTER_FRONTEND) {
-      throw new Error('Missing REGISTER_FRONTEND environment variable.');
-    }
+    const registerFrontend = customerFrontendUrl();
 
     /*
      * Bakers Burns is a Standard connected account.
@@ -665,11 +665,11 @@ const createCheckoutSession = async (req, res) => {
             60 * 30,
 
           success_url:
-            `${process.env.REGISTER_FRONTEND}/success` +
+            `${registerFrontend}/success` +
             '?session_id={CHECKOUT_SESSION_ID}',
 
           cancel_url:
-            `${process.env.REGISTER_FRONTEND}/cancel` +
+            `${registerFrontend}/cancel` +
             '?session_id={CHECKOUT_SESSION_ID}',
 
           shipping_address_collection: {

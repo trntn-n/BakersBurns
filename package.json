@@ -7,15 +7,13 @@
   "scripts": {
     "start": "concurrently \"npm run start:backend\" \"npm run start:frontend\"",
     "start:backend": "concurrently \"npm run start:shop\"",
-    "start:frontend": "concurrently \"npm run start:main-frontend\" \"npm run start:admin-frontend\" \"npm run start:user-frontend\"",
+    "start:frontend": "concurrently \"npm run start:main-frontend\" \"npm run start:admin-frontend\"",
     "start:shop": "cd Backend && NODE_ENV=development node server.js",
-    "start:main-frontend": "cd FrontEnd/adminFrontEnd && npm run dev",
-    "start:admin-frontend": "cd FrontEnd/registerFrontEnd && npm run dev",
-    "start:user-frontend": "cd FrontEnd/userFrontEnd && npm run dev",
-    "build": "npm run build:main-frontend && npm run build:admin-frontend && npm run build:user-frontend",
-    "build:main-frontend": "cd FrontEnd/adminFrontEnd && npm run build",
-    "build:admin-frontend": "cd FrontEnd/registerFrontEnd && npm run build",
-    "build:user-frontend": "cd FrontEnd/userFrontEnd && npm run build"
+    "start:main-frontend": "npm --prefix Frontend/registerFrontEnd run dev",
+    "start:admin-frontend": "npm --prefix Frontend/adminFrontEnd run dev",
+    "build": "npm run build:main-frontend && npm run build:admin-frontend",
+    "build:main-frontend": "npm --prefix Frontend/registerFrontEnd run build",
+    "build:admin-frontend": "npm --prefix Frontend/adminFrontEnd run build"
   },
   "author": "",
   "license": "ISC",

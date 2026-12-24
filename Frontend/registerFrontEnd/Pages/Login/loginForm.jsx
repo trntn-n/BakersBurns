@@ -102,7 +102,7 @@ const LoginForm = () => {
             <Link to="/forgotpassword" className="forgot-password-link">
               Forgot Password?
             </Link>
-            <Link to="/sign-up" className="sign-up-link">
+            <Link to="/sign-up" state={location.state} className="sign-up-link">
               Don't have an account? Click here to sign up
             </Link>
           </form>

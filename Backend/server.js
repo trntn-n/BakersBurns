@@ -1,3 +1,4 @@
+const { customerFrontendUrl } = require('./utils/customerFrontend');
 const path = require('path');
 
 // Load dotenv with environment-specific configuration
@@ -78,12 +79,14 @@ const allowedOrigins = process.env.NODE_ENV === 'production'
   ? [
       process.env.PROD_USER_FRONTEND,
       process.env.PROD_ADMIN_FRONTEND,
-      process.env.PROD_REGISTER_FRONTEND
+      process.env.PROD_REGISTER_FRONTEND,
+      customerFrontendUrl()
     ]
   : [
       process.env.USER_FRONTEND,
       process.env.ADMIN_FRONTEND,
-      process.env.REGISTER_FRONTEND
+      process.env.REGISTER_FRONTEND,
+      customerFrontendUrl()
     ];
 
 

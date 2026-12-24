@@ -456,7 +456,7 @@ const Navbar = () => {
               <div>{accountLinks.map(([path,label]) => <Link key={path} to={path}>{label}</Link>)}<button onClick={signOut}>Sign out</button></div>
             </details> : authStatus === "guest" ? <>
               <Link to="/login" state={loginState} className="bb-register-nav__action-link bb-register-nav__action-link--secondary">Login</Link>
-              <Link to="/sign-up" className="bb-register-nav__action-link bb-register-nav__action-link--primary">Sign up</Link>
+              <Link to="/sign-up" state={loginState} className="bb-register-nav__action-link bb-register-nav__action-link--primary">Sign up</Link>
             </> : authStatus === "error" ? <button onClick={()=>refreshAuth()}>Retry session</button> : null}
             {logoutError && <span role="alert">{logoutError}</span>}
           </div>
@@ -682,7 +682,7 @@ const Navbar = () => {
                     <button onClick={signOut} className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--primary">Sign out</button>
                   </> : authStatus === "guest" ? <>
                     <Link to="/login" state={loginState} onClick={closeMenu} className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--secondary">Login</Link>
-                    <Link to="/sign-up" onClick={closeMenu} className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--primary">Create account</Link>
+                    <Link to="/sign-up" state={loginState} onClick={closeMenu} className="bb-register-nav__mobile-auth-link bb-register-nav__mobile-auth-link--primary">Create account</Link>
                   </> : authStatus === "error" ? <button onClick={()=>refreshAuth()}>Retry session</button> : null}
                   {logoutError && <p role="alert">{logoutError}</p>}
                 </div>

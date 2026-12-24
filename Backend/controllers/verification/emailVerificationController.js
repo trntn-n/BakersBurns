@@ -1,3 +1,4 @@
+const { customerFrontendUrl } = require('../../utils/customerFrontend');
 const crypto = require('crypto');
 const sendVerificationEmail = require('../../utils/buildEmail.js'); // This is the email utility function that sends emails
 const User = require('../../models/user.js'); // Assuming you're using Sequelize or another ORM
@@ -79,14 +80,14 @@ const verifyToken = async (req, res) => {
         return res.status(200).json({
           message: 'Sign-up verification successful!',
           verified: true,
-          redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/settings`
+          redirectUrl: `${customerFrontendUrl()}/account/settings`
         });
 
       case 'password-reset':
         return res.status(200).json({
           message: 'Password reset verification successful!',
           verified: true,
-          redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/passwordreset?token=${token}`
+          redirectUrl: `${customerFrontendUrl()}/passwordreset?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`
         });
 
       case 'settings-change':
@@ -98,7 +99,7 @@ const verifyToken = async (req, res) => {
         return res.status(200).json({
           message: 'Settings change verification successful!',
           verified: true,
-          redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/settings`
+          redirectUrl: `${customerFrontendUrl()}/account/settings`
         });
 
       case 'verification-code':
@@ -111,7 +112,7 @@ const verifyToken = async (req, res) => {
           return res.status(200).json({
             message: 'Code verification successful!',
             verified: true,
-            redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/code-verification`
+            redirectUrl: `${customerFrontendUrl()}/account/settings`
           });
         } else {
           return res.status(400).json({ message: 'Invalid or expired verification code.', verified: false });
@@ -199,7 +200,7 @@ const verifyAndMoveUser = async (req, res) => {
       return res.status(200).json({
         message: 'User successfully verified and moved to main table!',
         verified: true,
-        redirectUrl: `${process.env.REGISTER_FRONTEND || process.env.DEV_USER_URL}/login`, // Redirect user after verification
+        redirectUrl: `${customerFrontendUrl()}/login`, // Redirect user after verification
       });
     } else {
       return res.status(500).json({ message: result.message });

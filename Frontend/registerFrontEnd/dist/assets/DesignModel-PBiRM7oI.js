@@ -1,4 +1,4 @@
-import{r as ii,j as ds}from"./index-onziQ7V3.js";/**
+import{r as ii,j as ds}from"./index-C6sF_JjD.js";/**
  * @license
  * Copyright 2010-2025 Three.js Authors
  * SPDX-License-Identifier: MIT

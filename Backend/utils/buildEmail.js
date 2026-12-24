@@ -1,3 +1,4 @@
+const { customerFrontendUrl } = require('./customerFrontend');
 // utils/buildEmail.js
 
 const { Resend } = require("resend");
@@ -16,56 +17,7 @@ const escapeHtml = (value) => {
     .replaceAll("'", "&#039;");
 };
 
-/*
- * Remove trailing slashes so generated links do not contain //.
- */
-const normalizeBaseUrl = (value) => {
-  return String(value || "").trim().replace(/\/+$/, "");
-};
-
-/*
- * Choose the appropriate frontend URL for the current environment.
- *
- * This supports your existing environment-variable names while also
- * allowing simpler REGISTER_FRONTEND and USER_FRONTEND names.
- */
-const getRegisterFrontendUrl = () => {
-  const value =
-    process.env.NODE_ENV === "production"
-      ? process.env.PROD_REGISTER_FRONTEND ||
-        process.env.REGISTER_FRONTEND
-      : process.env.DEV_REGISTER_URL ||
-        process.env.REGISTER_FRONTEND;
-
-  const url = normalizeBaseUrl(value);
-
-  if (!url) {
-    throw new Error(
-      "Register frontend URL is not configured."
-    );
-  }
-
-  return url;
-};
-
-const getUserFrontendUrl = () => {
-  const value =
-    process.env.NODE_ENV === "production"
-      ? process.env.PROD_USER_FRONTEND ||
-        process.env.USER_FRONTEND
-      : process.env.DEV_USER_URL ||
-        process.env.USER_FRONTEND;
-
-  const url = normalizeBaseUrl(value);
-
-  if (!url) {
-    throw new Error(
-      "User frontend URL is not configured."
-    );
-  }
-
-  return url;
-};
+const getRegisterFrontendUrl = customerFrontendUrl;
 
 /*
  * Build a URL while safely encoding email addresses and tokens.
@@ -349,11 +301,9 @@ const buildEmailContent = (
     }
 
     case "settings-change": {
-      const userFrontend = getUserFrontendUrl();
-
       const confirmationUrl = createUrl(
-        userFrontend,
-        "/userDashboard",
+        registerFrontend,
+        "/account/settings",
         {
           email: recipientEmail,
           token,

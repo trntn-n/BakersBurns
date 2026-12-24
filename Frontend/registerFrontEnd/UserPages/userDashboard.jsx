@@ -266,7 +266,7 @@ import React, {
             navigate('/login', {
               replace: true,
               state: {
-                from: `${location.pathname}${location.search}`,
+                from: { pathname: location.pathname, search: location.search, hash: location.hash },
                 message:
                   'Please log in to view your account.',
               },

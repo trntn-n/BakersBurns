@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { userApi } from '../../config/axios';
@@ -23,8 +24,10 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [authStatus, setAuthStatus] = useState('loading');
   const [authError, setAuthError] = useState('');
+  const authGeneration = useRef(0);
 
   const refreshAuth = useCallback(async ({ signal } = {}) => {
+    const generation = ++authGeneration.current;
     setAuthStatus('loading');
     setAuthError('');
 
@@ -33,6 +36,8 @@ export const AuthProvider = ({ children }) => {
         AUTH_ENDPOINTS.currentUser,
         { signal }
       );
+
+      if (signal?.aborted || generation !== authGeneration.current) return null;
 
       const authenticatedUser =
         response.data?.user || response.data;
@@ -48,7 +53,7 @@ export const AuthProvider = ({ children }) => {
 
       return authenticatedUser;
     } catch (error) {
-      if (isCanceledRequest(error)) {
+      if (signal?.aborted || generation !== authGeneration.current || isCanceledRequest(error)) {
         return null;
       }
 
@@ -77,15 +82,25 @@ export const AuthProvider = ({ children }) => {
   }, [refreshAuth]);
 
   useEffect(() => {
-    const interceptor = userApi.interceptors.response.use(response => response, error => {
+    const requestInterceptor = userApi.interceptors.request.use(config => {
+      config.bbAuthGeneration = authGeneration.current;
+      return config;
+    }, undefined, { synchronous: true });
+    const responseInterceptor = userApi.interceptors.response.use(response => response, error => {
       const path = error.config?.url || '';
-      if (error.response?.status === 401 && /^\/(customer-account|customer-cart|user-orders|user-message-routes)\//.test(path)) {
+      if (error.response?.status === 401 &&
+          error.config?.bbAuthGeneration === authGeneration.current &&
+          /^\/(customer-account|customer-cart|user-orders|user-message-routes)\//.test(path)) {
+        ++authGeneration.current;
         setUser(null);
         setAuthStatus('guest');
       }
       return Promise.reject(error);
     });
-    return () => userApi.interceptors.response.eject(interceptor);
+    return () => {
+      userApi.interceptors.request.eject(requestInterceptor);
+      userApi.interceptors.response.eject(responseInterceptor);
+    };
   }, []);
 
   const logout = useCallback(async () => {
@@ -96,6 +111,7 @@ export const AuthProvider = ({ children }) => {
       throw error;
     }
     {
+      ++authGeneration.current;
       setUser(null);
       setAuthError('');
       setAuthStatus('guest');
@@ -113,6 +129,7 @@ export const AuthProvider = ({ children }) => {
         return;
       }
 
+      ++authGeneration.current;
       setUser(authenticatedUser);
       setAuthError('');
       setAuthStatus('authenticated');

@@ -1,5 +1,7 @@
 'use strict';
 
+const { customerFrontendUrl } = require('../../utils/customerFrontend');
+
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
@@ -74,25 +76,8 @@ const isValidPassword = (password) =>
   password.length >= 8 &&
   Buffer.byteLength(password, 'utf8') <= 72;
 
-const getCustomerFrontendUrl = () => {
-  const value = isProduction
-    ? process.env.REGISTER_FRONTEND ||
-      process.env.CUSTOMER_FRONTEND ||
-      process.env.USER_FRONTEND
-    : process.env.REGISTER_FRONTEND ||
-      process.env.CUSTOMER_FRONTEND ||
-      process.env.DEV_USER_URL ||
-      process.env.USER_FRONTEND;
-
-  return (
-    String(value || '').replace(/\/+$/, '') ||
-    'http://localhost:4001'
-  );
-};
-
-const getLoginUrl = () =>
-  process.env.LOGIN_URL ||
-  `${getCustomerFrontendUrl()}/login`;
+const getCustomerFrontendUrl = customerFrontendUrl;
+const getLoginUrl = () => customerFrontendUrl() + '/login';
 
 const getAuthCookieOptions = () => ({
   httpOnly: true,

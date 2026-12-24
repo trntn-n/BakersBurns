@@ -1,6 +1,8 @@
 // controllers/register/eventCheckout.js
 'use strict';
 
+const { customerFrontendUrl } = require('../../utils/customerFrontend');
+
 const sequelize = require('../../config/database');
 
 const Event = require('../../models/events');
@@ -381,18 +383,7 @@ const createEventCheckoutSession =
         });
       }
 
-      const registerFrontend = String(
-        process.env.REGISTER_FRONTEND ||
-          ''
-      )
-        .trim()
-        .replace(/\/+$/, '');
-
-      if (!registerFrontend) {
-        throw new Error(
-          'Missing REGISTER_FRONTEND environment variable.'
-        );
-      }
+      const registerFrontend = customerFrontendUrl();
 
       const connectedAccountId =
         stripeConnectedAccountId;

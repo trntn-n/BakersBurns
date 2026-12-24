@@ -1,6 +1,8 @@
 // utils/eventNotificationEmails.js
 'use strict';
 
+const { customerFrontendUrl } = require('./customerFrontend');
+
 const { Resend } = require('resend');
 
 if (!process.env.RESEND_API_KEY) {
@@ -18,10 +20,7 @@ const EVENT_EMAIL_FROM =
   process.env.EMAIL_FROM ||
   'BakersBurns <notifications@bakersburns.com>';
 
-const FRONTEND_URL =
-  process.env.REGISTER_FRONTEND_URL ||
-  process.env.FRONTEND_URL ||
-  'https://bakersburns.com';
+const FRONTEND_URL = customerFrontendUrl();
 
 const escapeHtml = (value) => {
   return String(value || '')
